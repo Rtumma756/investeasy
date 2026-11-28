@@ -8,24 +8,20 @@ body {
   color: #0f172a;
 }
 
-@media (prefers-color-scheme: dark) {
-  body {
-    background: #0b1220;
-    color: #e2e8f0;
-  }
-  .card, .list-group-item, .table {
-    --bs-card-bg: #111a2e;
-    --bs-body-bg: #0b1220;
-    color: #e2e8f0;
-  }
-  .table {
-    --bs-table-bg: transparent;
-    --bs-table-color: #e2e8f0;
-  }
-  .nav-tabs .nav-link { color: #cbd5e1; }
-  .nav-tabs .nav-link.active { color: #fff; background: #1e293b; border-color: #334155; }
-  .form-control, .form-select { background: #1e293b; color: #e2e8f0; border-color: #334155; }
-  .text-muted { color: #94a3b8 !important; }
+[data-bs-theme="dark"] body {
+  background: #0b1220;
+  color: #e2e8f0;
+}
+
+/* Smooth theme + interaction transitions */
+body, .card, .table, .btn, .nav-link, .sidebar-link, .form-control, .form-select {
+  transition: background-color 0.25s ease, color 0.25s ease, border-color 0.25s ease, box-shadow 0.2s ease, transform 0.2s ease;
+}
+
+:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+  border-radius: 0.25rem;
 }
 
 .hero {
@@ -36,5 +32,167 @@ body {
 
 .score-bar { height: 8px; }
 .spark { display: block; }
-.sticky-nav { position: sticky; top: 0; z-index: 1020; background: var(--bs-body-bg, #fff); }
 .disclaimer { font-size: 0.85rem; }
+
+/* ---------------- App shell ---------------- */
+
+.app-shell {
+  display: flex;
+  min-height: 100vh;
+}
+
+.app-sidebar {
+  display: none;
+  width: 240px;
+  flex-shrink: 0;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow-y: auto;
+  background: var(--bs-body-bg);
+  border-right: 1px solid var(--bs-border-color);
+  padding: 1.25rem 1rem;
+}
+
+@media (min-width: 992px) {
+  .app-sidebar { display: block; }
+}
+
+.sidebar-brand {
+  font-size: 1.35rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--bs-primary);
+}
+
+.sidebar-tag { margin-top: 0.15rem; }
+
+.sidebar-link {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid transparent;
+  border-radius: 0.5rem;
+  background: transparent;
+  color: var(--bs-body-color);
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+
+.sidebar-link:hover {
+  background: var(--bs-tertiary-bg);
+}
+
+.sidebar-link.active {
+  background: rgba(37, 99, 235, 0.12);
+  border-color: rgba(37, 99, 235, 0.35);
+  color: var(--bs-primary);
+  font-weight: 600;
+}
+
+.sidebar-foot {
+  margin-top: 1.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--bs-border-color);
+}
+
+.app-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.app-topbar {
+  background: var(--bs-body-bg);
+  border-bottom: 1px solid var(--bs-border-color);
+  padding: 0.6rem 1rem;
+  z-index: 1020;
+}
+
+.mobile-nav {
+  display: flex;
+  gap: 0.4rem;
+  overflow-x: auto;
+  padding: 0.6rem 1rem;
+  border-bottom: 1px solid var(--bs-border-color);
+  background: var(--bs-body-bg);
+  scrollbar-width: thin;
+}
+
+.app-content {
+  max-width: 1200px;
+}
+
+/* ---------------- Cards, tables, charts ---------------- */
+
+.card-lift:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 0.5rem 1rem rgba(15, 23, 42, 0.12);
+}
+
+.sort-th {
+  color: var(--bs-body-color);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.sort-th:hover { color: var(--bs-primary); }
+
+.gauge-text {
+  font-size: 16px;
+  font-weight: 700;
+  fill: currentColor;
+}
+
+.gauge-sub {
+  font-size: 11px;
+  fill: var(--bs-secondary-color);
+}
+
+.donut-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  margin-right: 0.3rem;
+}
+
+/* ---------------- Modal (custom, no Bootstrap JS) ---------------- */
+
+.modal-backdrop-custom {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.55);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 4vh 1rem 1rem;
+  z-index: 1055;
+  overflow-y: auto;
+}
+
+.modal-dialog-custom {
+  width: min(560px, 94vw);
+  animation: modal-in 0.18s ease-out;
+}
+
+@keyframes modal-in {
+  from { opacity: 0; transform: translateY(-8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* ---------------- Print ---------------- */
+
+@media print {
+  .app-sidebar, .app-topbar, .mobile-nav, .no-print, .toast-container, .modal-backdrop-custom {
+    display: none !important;
+  }
+  body {
+    background: #fff !important;
+    color: #000 !important;
+  }
+  .app-shell { display: block; }
+  .app-main { width: 100%; }
+  .card { break-inside: avoid; border: 1px solid #bbb !important; }
+  .hero { background: #fff !important; color: #000 !important; border: 1px solid #bbb; }
+}

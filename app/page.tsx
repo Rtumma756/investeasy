@@ -51,6 +51,199 @@ function ZoneBadge({ zone }: { zone: Stock["zone"] }) {
   return <span className="badge bg-secondary">Mid-range</span>;
 }
 
+/* ---------------- Toasts ---------------- */
+
+interface ToastMsg { id: number; msg: string; kind: "success" | "info" | "danger"; }
+
+function Toasts({ toasts }: { toasts: ToastMsg[] }) {
+  return (
+    <div className="toast-container position-fixed bottom-0 end-0 p-3" style={{ zIndex: 1080 }} aria-live="polite">
+      {toasts.map((t) => (
+        <div key={t.id} className={`toast show align-items-center text-bg-${t.kind === "success" ? "success" : t.kind === "danger" ? "danger" : "primary"} border-0 mb-2`} role="status">
+          <div className="toast-body">{t.msg}</div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/* ---------------- Sortable tables ---------------- */
+
+type SortApi = { toggle: (k: string) => void; indicator: (k: string) => string };
+
+function useSortable<T>(rows: T[], initialKey: string, initialDir: 1 | -1, accessors: Record<string, (r: T) => string | number>): { sorted: T[] } & SortApi {
+  const [key, setKey] = useState(initialKey);
+  const [dir, setDir] = useState<1 | -1>(initialDir);
+  const sorted = useMemo(() => {
+    const acc = accessors[key];
+    if (!acc) return rows;
+    return [...rows].sort((a, b) => {
+      const va = acc(a);
+      const vb = acc(b);
+      const c = typeof va === "number" && typeof vb === "number" ? va - vb : String(va).localeCompare(String(vb));
+      return c * dir;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rows, key, dir]);
+  const toggle = (k: string) => {
+    if (k === key) setDir((d) => (d === 1 ? -1 : 1));
+    else { setKey(k); setDir(1); }
+  };
+  const indicator = (k: string) => (key === k ? (dir === 1 ? " ▲" : " ▼") : "");
+  return { sorted, toggle, indicator };
+}
+
+function SortTh({ label, k, sort }: { label: string; k: string; sort: SortApi }) {
+  return (
+    <th>
+      <button type="button" className="btn btn-link btn-sm p-0 text-decoration-none sort-th" onClick={() => sort.toggle(k)}>
+        {label}
+        {sort.indicator(k)}
+      </button>
+    </th>
+  );
+}
+
+/* ---------------- Modal (no Bootstrap JS needed) ---------------- */
+
+function Modal({ open, title, onClose, children, footer }: { open: boolean; title: string; onClose: () => void; children: React.ReactNode; footer?: React.ReactNode }) {
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    document.addEventListener("keydown", onKey);
+    document.body.style.overflow = "hidden";
+    return () => { document.removeEventListener("keydown", onKey); document.body.style.overflow = ""; };
+  }, [open, onClose]);
+  if (!open) return null;
+  return (
+    <div className="modal-backdrop-custom" onClick={onClose}>
+      <div className="modal-dialog-custom" role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
+        <div className="modal-content">
+          <div className="modal-header">
+            <h2 className="modal-title h5 mb-0">{title}</h2>
+            <button type="button" className="btn-close" aria-label="Close" onClick={onClose} />
+          </div>
+          <div className="modal-body">{children}</div>
+          {footer && <div className="modal-footer">{footer}</div>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ---------------- SVG charts (custom, no chart library) ---------------- */
+
+function Gauge({ pct, label, sub }: { pct: number; label: string; sub: string }) {
+  const r = 34;
+  const c = 2 * Math.PI * r;
+  const color = pct >= 55 ? "#16a34a" : pct >= 40 ? "#2563eb" : "#dc2626";
+  return (
+    <div className="d-flex align-items-center gap-3">
+      <svg width="88" height="88" viewBox="0 0 88 88" role="img" aria-label={`${label}: ${pct}% of the universe in an uptrend`}>
+        <circle cx="44" cy="44" r={r} fill="none" stroke="var(--bs-border-color)" strokeWidth="10" />
+        <circle cx="44" cy="44" r={r} fill="none" stroke={color} strokeWidth="10" strokeLinecap="round" strokeDasharray={`${(pct / 100) * c} ${c}`} transform="rotate(-90 44 44)" />
+        <text x="44" y="49" textAnchor="middle" className="gauge-text">{pct}%</text>
+      </svg>
+      <div>
+        <p className="mb-1 fw-bold">{label}</p>
+        <p className="text-muted small mb-0">{sub}</p>
+      </div>
+    </div>
+  );
+}
+
+function Donut({ slices, size = 140 }: { slices: Array<{ label: string; value: number; color: string }>; size?: number }) {
+  const total = slices.reduce((a, s) => a + s.value, 0);
+  if (total <= 0) return <p className="text-muted small mb-0">Nothing to show yet.</p>;
+  const r = 52;
+  const c = 2 * Math.PI * r;
+  let offset = 0;
+  return (
+    <div className="d-flex align-items-center gap-3 flex-wrap">
+      <svg width={size} height={size} viewBox="0 0 140 140" role="img" aria-label="Allocation by account">
+        <circle cx="70" cy="70" r={r} fill="none" stroke="var(--bs-border-color)" strokeWidth="18" />
+        {slices.filter((s) => s.value > 0).map((s) => {
+          const frac = s.value / total;
+          const el = (
+            <circle key={s.label} cx="70" cy="70" r={r} fill="none" stroke={s.color} strokeWidth="18"
+              strokeDasharray={`${frac * c} ${c}`} strokeDashoffset={-offset * c} transform="rotate(-90 70 70)" />
+          );
+          offset += frac;
+          return el;
+        })}
+        <text x="70" y="67" textAnchor="middle" className="gauge-text">Holdings</text>
+        <text x="70" y="85" textAnchor="middle" className="gauge-sub">by account</text>
+      </svg>
+      <ul className="list-unstyled mb-0 small">
+        {slices.map((s) => (
+          <li key={s.label}>
+            <span className="donut-dot" style={{ background: s.color }} /> {s.label}: <strong>${s.value.toLocaleString("en-CA", { maximumFractionDigits: 0 })}</strong> ({Math.round((s.value / total) * 100)}%)
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function PricePath({ symbol, price, height = 180 }: { symbol: string; price: number; height?: number }) {
+  const bars = useMemo(() => monthlyBars(symbol, price), [symbol, price]);
+  const width = 640;
+  const min = Math.min(...bars.map((b) => b.low));
+  const max = Math.max(...bars.map((b) => b.high));
+  const pts = bars
+    .map((b, i) => `${((i / (bars.length - 1)) * width).toFixed(1)},${(height - 24 - ((b.close - min) / (max - min || 1)) * (height - 48)).toFixed(1)}`)
+    .join(" ");
+  const first = bars[0].close;
+  const last = bars[bars.length - 1].close;
+  const up = last >= first;
+  const chg = ((last - first) / first) * 100;
+  return (
+    <div>
+      <svg viewBox={`0 0 ${width} ${height}`} className="w-100" role="img" aria-label={`${symbol} monthly price path, November 2024 to November 2026`}>
+        <polygon points={`0,${height - 20} ${pts} ${width},${height - 20}`} fill={up ? "rgba(22,163,74,0.12)" : "rgba(220,38,38,0.12)"} />
+        <polyline points={pts} fill="none" stroke={up ? "#16a34a" : "#dc2626"} strokeWidth="2" />
+      </svg>
+      <p className="small text-muted mb-0">
+        {symbol} monthly closes, Nov 2024 – Nov 2026: ${first.toFixed(2)} → ${last.toFixed(2)} ({chg >= 0 ? "+" : ""}{chg.toFixed(1)}%). Price path — not a strategy equity curve.
+      </p>
+    </div>
+  );
+}
+
+function ExpectancyBars({ inR, outR }: { inR: number; outR: number }) {
+  const max = Math.max(Math.abs(inR), Math.abs(outR), 0.5);
+  const row = (v: number, label: string) => (
+    <div className="mb-2" key={label}>
+      <div className="d-flex justify-content-between small"><span>{label}</span><strong className={v >= 0 ? "text-success" : "text-danger"}>{v}R</strong></div>
+      <div className="progress" style={{ height: 10 }} role="progressbar" aria-valuenow={v} aria-valuemin={-max} aria-valuemax={max}>
+        <div className={`progress-bar ${v >= 0 ? "bg-success" : "bg-danger"}`} style={{ width: `${(Math.abs(v) / max) * 100}%` }} />
+      </div>
+    </div>
+  );
+  return (
+    <div>
+      {row(inR, "Year 1 — tuned (Nov 2024 – Oct 2025)")}
+      {row(outR, "Year 2 — untouched (Nov 2025 – Nov 2026)")}
+    </div>
+  );
+}
+
+function VerdictBar({ pass, watch, fail }: { pass: number; watch: number; fail: number }) {
+  const total = pass + watch + fail || 1;
+  return (
+    <div>
+      <div className="progress" style={{ height: 12 }} role="img" aria-label={`${pass} pass, ${watch} watch, ${fail} fail across the 10 backtest stocks`}>
+        <div className="progress-bar bg-success" style={{ width: `${(pass / total) * 100}%` }} />
+        <div className="progress-bar bg-warning" style={{ width: `${(watch / total) * 100}%` }} />
+        <div className="progress-bar bg-danger" style={{ width: `${(fail / total) * 100}%` }} />
+      </div>
+      <p className="small text-muted mt-1 mb-0">
+        <span className="text-success">● {pass} pass</span> · <span className="text-warning">● {watch} watch</span> · <span className="text-danger">● {fail} fail</span> — across the 10 backtest stocks for this strategy.
+      </p>
+    </div>
+  );
+}
+
 type View =
   | "top20" | "signals" | "supply" | "chain" | "backtest"
   | "paper" | "portfolio" | "calendar" | "journal" | "robo" | "learn";
@@ -86,6 +279,9 @@ export default function Home() {
   const [mounted, setMounted] = useState(false);
   const [view, setView] = useState<View>("top20");
   const [mode, setMode] = useState<Mode>("personal");
+  const [theme, setTheme] = useState<"auto" | "light" | "dark">("auto");
+  const [toasts, setToasts] = useState<ToastMsg[]>([]);
+  const [modal, setModal] = useState<null | "buy" | "gtt" | "rule" | "journal">(null);
   const [watchlist, setWatchlist] = useState<string[]>(["NVDA", "MSFT", "ANT", "XOM"]);
   const [holdings] = useState<Position[]>(DEMO_HOLDINGS);
   const [cash, setCash] = useState(100000);
@@ -95,22 +291,45 @@ export default function Home() {
   const [buySymbol, setBuySymbol] = useState("NVDA");
   const [buyAmount, setBuyAmount] = useState("1000");
   const [buyAccount, setBuyAccount] = useState<Position["account"]>("TFSA");
+  const [buyErr, setBuyErr] = useState("");
   const [gttSymbol, setGttSymbol] = useState("NVDA");
   const [gttTrigger, setGttTrigger] = useState("200");
   const [gttTarget, setGttTarget] = useState("230");
   const [gttStop, setGttStop] = useState("175");
+  const [gttErr, setGttErr] = useState("");
   const [basket, setBasket] = useState<string[]>(["NVDA", "XOM", "NEE"]);
   const [sdConfig, setSdConfig] = useState(JSON.stringify(SD_DEFAULT_CONFIG, null, 2));
   const [sdMsg, setSdMsg] = useState("");
   const [btStrategy, setBtStrategy] = useState("trend-following");
   const [btSymbol, setBtSymbol] = useState("NVDA");
+  const [btRunning, setBtRunning] = useState(false);
+  const [btProgress, setBtProgress] = useState(0);
+  const [btVerdict, setBtVerdict] = useState("all");
   const [tmDate, setTmDate] = useState("2026-05-01");
   const [tmSymbol, setTmSymbol] = useState("NVDA");
   const [replayIdx, setReplayIdx] = useState(0);
   const [replaySymbol, setReplaySymbol] = useState("NVDA");
   const [chainSim, setChainSim] = useState<Record<string, string>>({});
   const [recomputedAt, setRecomputedAt] = useState<string>("");
-  const [tradeMsg, setTradeMsg] = useState("");
+  // Search / filter state
+  const [topSearch, setTopSearch] = useState("");
+  const [topZone, setTopZone] = useState("all");
+  const [sigSearch, setSigSearch] = useState("");
+  const [sdSearch, setSdSearch] = useState("");
+  const [calKind, setCalKind] = useState("all");
+  const [calImpact, setCalImpact] = useState("all");
+  const [jSearch, setJSearch] = useState("");
+  const [pfAccount, setPfAccount] = useState("all");
+  // Rule builder (modal) state
+  const [rbWhen, setRbWhen] = useState("Price enters a demand zone");
+  const [rbAnd, setRbAnd] = useState("and R:R ≥ 2.5");
+  const [rbThen, setRbThen] = useState("then paper-buy $1,000");
+  // Journal (modal) state
+  const [jSymbol, setJSymbol] = useState("");
+  const [jAction, setJAction] = useState("");
+  const [jReason, setJReason] = useState("");
+  const [jOutcome, setJOutcome] = useState("");
+  const [jLesson, setJLesson] = useState("");
 
   const stocks = useMemo(() => buildStocks(), []);
   const top20 = useMemo(() => stocks.slice(0, 20), [stocks]);
@@ -120,6 +339,13 @@ export default function Home() {
   const lossCheck = useMemo(() => lossLimitCheck(), []);
   const robo = useMemo(() => roboAllocation(stocks), [stocks]);
   const priceOf = (s: string) => stocks.find((x) => x.symbol === s)?.price ?? 0;
+  const uptrendPct = useMemo(() => Math.round((stocks.filter((s) => s.trend === "up").length / stocks.length) * 100), [stocks]);
+
+  function pushToast(msg: string, kind: ToastMsg["kind"] = "success") {
+    const id = Date.now() + Math.random();
+    setToasts((t) => [...t.slice(-2), { id, msg, kind }]);
+    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 4500);
+  }
 
   useEffect(() => {
     setMounted(true);
@@ -133,6 +359,8 @@ export default function Home() {
         if (Array.isArray(p.journal)) setJournal(p.journal);
         if (Array.isArray(p.watchlist)) setWatchlist(p.watchlist);
       }
+      const savedTheme = localStorage.getItem("investeasy-theme");
+      if (savedTheme === "light" || savedTheme === "dark" || savedTheme === "auto") setTheme(savedTheme);
     } catch { /* fresh start */ }
   }, []);
 
@@ -141,13 +369,34 @@ export default function Home() {
     localStorage.setItem("investeasy-paper", JSON.stringify({ cash, positions, gtts, journal, watchlist }));
   }, [cash, positions, gtts, journal, watchlist, mounted]);
 
+  useEffect(() => {
+    const apply = () => {
+      const resolved = theme === "auto" ? (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light") : theme;
+      document.documentElement.setAttribute("data-bs-theme", resolved);
+      try { localStorage.setItem("investeasy-theme", theme); } catch { /* ignore */ }
+    };
+    apply();
+    const mq = window.matchMedia("(prefers-color-scheme: dark)");
+    mq.addEventListener("change", apply);
+    return () => mq.removeEventListener("change", apply);
+  }, [theme]);
+
+  // Backtest run progress: animates while a new strategy/stock run "computes".
+  useEffect(() => {
+    setBtRunning(true);
+    setBtProgress(0);
+    const iv = setInterval(() => setBtProgress((p) => Math.min(100, p + 20)), 120);
+    const to = setTimeout(() => { setBtRunning(false); clearInterval(iv); }, 720);
+    return () => { clearInterval(iv); clearTimeout(to); };
+  }, [btStrategy, btSymbol]);
+
   const portfolioValue = positions.reduce((a, p) => a + p.shares * priceOf(p.symbol), 0);
   const accountValue = cash + portfolioValue;
 
-  function paperBuy(symbol: string, usdAmount: number, account: Position["account"]) {
+  function paperBuy(symbol: string, usdAmount: number, account: Position["account"], quiet = false) {
     const price = priceOf(symbol);
-    if (!price || usdAmount <= 0) { setTradeMsg("Enter a valid amount."); return; }
-    if (usdAmount > cash) { setTradeMsg(`Not enough paper cash — $${usdAmount.toFixed(2)} requested, $${cash.toFixed(2)} available.`); return; }
+    if (!price || usdAmount <= 0) { if (!quiet) pushToast("Enter a valid amount.", "danger"); return false; }
+    if (usdAmount > cash) { if (!quiet) pushToast(`Not enough paper cash — $${usdAmount.toFixed(2)} requested, $${cash.toFixed(2)} available.`, "danger"); return false; }
     const shares = usdAmount / price;
     setCash((c) => c - usdAmount);
     setPositions((prev) => {
@@ -160,7 +409,8 @@ export default function Home() {
       }
       return [...prev, { symbol, shares, avgCost: price, account }];
     });
-    setTradeMsg(`Paper buy: ${shares.toFixed(4)} shares of ${symbol} at $${price.toFixed(2)} in ${account} — $${usdAmount.toFixed(2)}. No live order placed.`);
+    if (!quiet) pushToast(`Paper buy: ${shares.toFixed(4)} shares of ${symbol} at $${price.toFixed(2)} in ${account} — $${usdAmount.toFixed(2)}. No live order placed.`);
+    return true;
   }
 
   function paperSell(symbol: string, account: Position["account"]) {
@@ -170,576 +420,853 @@ export default function Home() {
     setCash((c) => c + proceeds);
     setPositions((prev) => prev.filter((p) => !(p.symbol === symbol && p.account === account)));
     const pnl = proceeds - pos.shares * pos.avgCost;
-    setTradeMsg(`Paper sell: ${symbol} in ${account} — proceeds $${proceeds.toFixed(2)}, P&L ${pnl >= 0 ? "+" : ""}$${pnl.toFixed(2)}.`);
+    pushToast(`Paper sell: ${symbol} in ${account} — proceeds $${proceeds.toFixed(2)}, P&L ${pnl >= 0 ? "+" : ""}$${pnl.toFixed(2)}.`);
   }
 
   function addGtt() {
     const trigger = parseFloat(gttTrigger), target = parseFloat(gttTarget), stop = parseFloat(gttStop);
-    if (!gttSymbol || isNaN(trigger) || isNaN(target) || isNaN(stop)) { setTradeMsg("Fill in trigger, target and stop for the GTT order."); return; }
+    if (!gttSymbol || isNaN(trigger) || isNaN(target) || isNaN(stop)) { setGttErr("Fill in trigger, target and stop for the GTT order."); return; }
     const price = priceOf(gttSymbol);
     const shares = price ? 1000 / price : 0;
     setGtts((prev) => [...prev, { id: `gtt-${Date.now()}`, symbol: gttSymbol, trigger, target, stop, shares, status: "standing", created: new Date().toISOString().slice(0, 10) }]);
-    setTradeMsg(`GTT standing trigger set on ${gttSymbol}: fires at $${trigger.toFixed(2)}, then target $${target.toFixed(2)} / stop $${stop.toFixed(2)} (OCO). Standing up to 1 year. Paper only.`);
+    setGttErr("");
+    setModal(null);
+    pushToast(`GTT standing trigger set on ${gttSymbol}: fires at $${trigger.toFixed(2)}, then target $${target.toFixed(2)} / stop $${stop.toFixed(2)} (OCO). Standing up to 1 year. Paper only.`);
   }
 
   function toggleWatch(symbol: string) {
-    setWatchlist((w) => (w.includes(symbol) ? w.filter((s) => s !== symbol) : [...w, symbol]));
+    setWatchlist((w) => {
+      const next = w.includes(symbol) ? w.filter((s) => s !== symbol) : [...w, symbol];
+      pushToast(w.includes(symbol) ? `${symbol} removed from your watchlist.` : `${symbol} added to your watchlist.`, "info");
+      return next;
+    });
   }
 
   const heldSymbols = new Set(holdings.map((h) => h.symbol));
   const replayBars = useMemo(() => monthlyBars(replaySymbol, priceOf(replaySymbol)), [replaySymbol, stocks]);
   const replayBar = replayBars[Math.min(replayIdx, replayBars.length - 1)];
 
+  const filteredTop = top20.filter((s) => {
+    const q = topSearch.trim().toLowerCase();
+    const matchesQ = !q || s.symbol.toLowerCase().includes(q) || s.name.toLowerCase().includes(q) || s.sector.toLowerCase().includes(q);
+    const matchesZone = topZone === "all" || s.zone === topZone;
+    return matchesQ && matchesZone;
+  });
+  const topSort = useSortable(filteredTop, "score", -1, {
+    rank: (s) => top20.indexOf(s) + 1,
+    symbol: (s) => s.symbol,
+    price: (s) => s.price,
+    score: (s) => s.score,
+    rsi: (s) => s.rsi,
+    trend: (s) => s.trend,
+  });
+  const filteredSignals = signals.filter((s) => {
+    const q = sigSearch.trim().toLowerCase();
+    return !q || s.symbol.toLowerCase().includes(q);
+  });
+  const sigLinkageCounts = {
+    confirmed: signals.filter((s) => s.linkage === "confirmed").length,
+    armed: signals.filter((s) => s.linkage === "armed").length,
+    none: signals.filter((s) => s.linkage === "none" || s.linkage === "cancelled").length,
+  };
+
+  // Sortable rows for the remaining tables (hooks must stay at top level).
+  const sdRows = top20.filter((s) => !sdSearch.trim() || s.symbol.toLowerCase().includes(sdSearch.trim().toLowerCase()));
+  const sdSort = useSortable(sdRows, "sdSetup", -1, {
+    symbol: (s) => s.symbol,
+    price: (s) => s.price,
+    sdSetup: (s) => s.sdSetup,
+  });
+  const btRows = BACKTEST_STOCKS.map((sym) => ({ sym, r: backtestStrategy(btStrategy, sym, priceOf(sym)) }));
+  const btVerdictRows = btRows.filter((x) => btVerdict === "all" || x.r.verdict === btVerdict);
+  const btSort = useSortable(btVerdictRows, "totalReturnPct", -1, {
+    sym: (x) => x.sym,
+    totalReturnPct: (x) => x.r.totalReturnPct,
+    maxDrawdownPct: (x) => x.r.maxDrawdownPct,
+    winRatePct: (x) => x.r.winRatePct,
+    expectancyR: (x) => x.r.expectancyR,
+  });
+  const btCounts = {
+    pass: btRows.filter((x) => x.r.verdict === "pass").length,
+    watch: btRows.filter((x) => x.r.verdict === "watch").length,
+    fail: btRows.filter((x) => x.r.verdict === "fail").length,
+  };
+  const pfRows = [
+    ...holdings.map((h) => ({ key: `${h.symbol}-${h.account}`, symbol: h.symbol, shares: h.shares, avgCost: h.avgCost, price: priceOf(h.symbol), value: h.shares * priceOf(h.symbol), account: h.account, paper: false })),
+    ...positions.map((p) => ({ key: `paper-${p.symbol}-${p.account}`, symbol: p.symbol, shares: p.shares, avgCost: p.avgCost, price: priceOf(p.symbol), value: p.shares * priceOf(p.symbol), account: p.account, paper: true })),
+  ].filter((r) => pfAccount === "all" || r.account === pfAccount);
+  const pfSort = useSortable(pfRows, "value", -1, {
+    symbol: (r) => r.symbol,
+    shares: (r) => r.shares,
+    value: (r) => r.value,
+    account: (r) => r.account,
+  });
+  const pfByAccount = (["TFSA", "RRSP", "Non-registered", "IRA"] as const).map((a, i) => ({
+    label: a,
+    value: pfRows.filter((r) => r.account === a).reduce((sum, r) => sum + r.value, 0),
+    color: ["#2563eb", "#16a34a", "#d97706", "#7c3aed"][i],
+  }));
+  const jRows = journal.filter((j) => {
+    const q = jSearch.trim().toLowerCase();
+    return !q || j.symbol.toLowerCase().includes(q) || j.action.toLowerCase().includes(q) || j.lesson.toLowerCase().includes(q);
+  });
+  const jSort = useSortable(jRows, "date", -1, {
+    date: (j) => j.date,
+    symbol: (j) => j.symbol,
+  });
+  const calRows = CALENDAR_EVENTS.filter((e) => (calKind === "all" || e.kind === calKind) && (calImpact === "all" || e.impact === calImpact));
+  const calSort = useSortable(calRows, "date", 1, {
+    date: (e) => e.date,
+    title: (e) => e.title,
+    kind: (e) => e.kind,
+    impact: (e) => e.impact,
+  });
+
+  const openBuyModal = (symbol: string, amount: string) => {
+    setBuySymbol(symbol);
+    setBuyAmount(amount);
+    setBuyErr("");
+    setModal("buy");
+  };
+
+  const themeLabel = theme === "auto" ? "Auto" : theme === "dark" ? "Dark" : "Light";
+  const cycleTheme = () => setTheme((t) => (t === "auto" ? "light" : t === "light" ? "dark" : "auto"));
+
   return (
-    <main className="container py-4">
-      <div className="hero p-4 mb-3">
-        <div className="d-flex flex-wrap justify-content-between align-items-start gap-3">
-          <div>
-            <h1 className="h2 mb-1">InvestEasy</h1>
-            <p className="mb-1">Free stock-analysis tool for your own investing — US + Canada, Top 500 ranked.</p>
-            <p className="mb-0 small">Bundled sample data as of {DATA_AS_OF}. Not live quotes — connect a live quote source for real-time prices. Paper-only: no broker, no live orders.</p>
-          </div>
-          <div className="text-end">
-            <div className="btn-group" role="group" aria-label="Mode">
-              <button className={`btn btn-sm ${mode === "personal" ? "btn-light" : "btn-outline-light"}`} onClick={() => setMode("personal")}>Personal mode</button>
-              <button className={`btn btn-sm ${mode === "shared" ? "btn-light" : "btn-outline-light"}`} onClick={() => setMode("shared")}>Shared mode</button>
-            </div>
-            <div className="small mt-2">{mode === "personal" ? "Personal (default): signals may reflect your holdings & watchlist." : "Shared: strictly impersonal — no tailoring to holdings or watchlist."}</div>
-          </div>
+    <div className="app-shell">
+      <aside className="app-sidebar no-print" aria-label="Main navigation">
+        <div className="sidebar-brand">InvestEasy</div>
+        <p className="sidebar-tag small text-muted">Free stock-analysis tool · Paper-only</p>
+        <nav className="d-flex flex-column gap-1">
+          {NAV.map((n) => (
+            <button key={n.id} className={`sidebar-link ${view === n.id ? "active" : ""}`} onClick={() => setView(n.id)} aria-current={view === n.id ? "page" : undefined}>
+              {n.label}
+            </button>
+          ))}
+        </nav>
+        <div className="sidebar-foot small text-muted">
+          <p className="mb-1">Paper account: <strong>${accountValue.toLocaleString("en-CA", { maximumFractionDigits: 0 })}</strong></p>
+          <p className="mb-0">Facilitator tool, not advice.</p>
         </div>
-      </div>
+      </aside>
 
-      <div className="row g-3 mb-3">
-        <div className="col-md-4"><div className="card h-100"><div className="card-body"><h2 className="h6">Market regime</h2><p className="mb-1 fw-bold">{regime.label}</p><p className="text-muted small mb-0">{regime.detail}</p></div></div></div>
-        <div className="col-md-4"><div className="card h-100"><div className="card-body"><h2 className="h6">Paper account</h2><p className="mb-1 fw-bold">${accountValue.toLocaleString("en-CA", { maximumFractionDigits: 2 })} <small className="text-muted">(${(accountValue * FX_CAD_PER_USD).toLocaleString("en-CA", { maximumFractionDigits: 0 })} CAD at {FX_CAD_PER_USD})</small></p><p className="text-muted small mb-0">Cash ${cash.toLocaleString("en-CA", { maximumFractionDigits: 2 })} · Positions ${portfolioValue.toLocaleString("en-CA", { maximumFractionDigits: 2 })} · Virtual $100k start</p></div></div></div>
-        <div className="col-md-4"><div className="card h-100"><div className="card-body"><h2 className="h6">Today&apos;s signals</h2><p className="mb-1 fw-bold">{signals.length} buy signals from the Top 500</p><p className="text-muted small mb-0">Score ≥ 45 with a live long supply/demand setup. Recomputed from the latest daily refresh — see the Signals tab for the as-of time.</p></div></div></div>
-      </div>
-
-      <div className="alert alert-info small">
-        <strong>Data honesty:</strong> daily bars cover only ~62 trading days (~3 months, Aug 28 – Nov 25, 2026) because the free quote source serves that much. The 2-year validation runs on real monthly bars (Nov 2024 – Nov 2026) with weekly bars for walk-forward. Both ranges are stated wherever they are used. A deeper daily data source is still needed for a true 2-year daily test.
-      </div>
-
-      <ul className="nav nav-tabs flex-wrap sticky-nav py-2" role="tablist">
-        {NAV.map((n) => (
-          <li className="nav-item" key={n.id}>
-            <button className={`nav-link ${view === n.id ? "active" : ""}`} onClick={() => setView(n.id)} role="tab" aria-selected={view === n.id}>{n.label}</button>
-          </li>
-        ))}
-      </ul>
-
-      {view === "top20" && (
-        <section className="pt-3">
-          <h2 className="h4">Top 20 Buy — ranked from the Top 500</h2>
-          <p className="text-muted">Composite score = momentum 30% + value 20% + quality 20% + supply/demand setup 30%. {mode === "personal" ? "★ marks your holdings, ☆ your watchlist." : "Shared mode: holdings and watchlist are hidden."}</p>
-          <div className="table-responsive">
-            <table className="table table-striped align-middle">
-              <thead><tr><th>#</th><th>Stock</th><th>Price</th><th>Score</th><th>Zone</th><th>RSI</th><th>Trend</th><th>2-yr monthly</th><th></th></tr></thead>
-              <tbody>
-                {top20.map((s, i) => (
-                  <tr key={s.symbol}>
-                    <td>{i + 1}</td>
-                    <td><strong>{s.symbol}</strong> <span className="text-muted small">{s.name}</span><br /><span className="badge bg-light text-dark">{s.sector} · {s.country}</span></td>
-                    <td>${s.price.toFixed(2)}<br /><span className={s.price >= s.prevClose ? "text-success small" : "text-danger small"}>{s.price >= s.prevClose ? "▲" : "▼"} vs prev close</span></td>
-                    <td style={{ minWidth: 130 }}><strong>{s.score}</strong><ScoreBar v={s.score} /><span className="small text-muted">M{s.momentum} · V{s.value} · Q{s.quality} · S&amp;D{s.sdSetup}</span></td>
-                    <td><ZoneBadge zone={s.zone} /><br /><span className="small text-muted">D ${s.demandLow}–${s.demandHigh}</span></td>
-                    <td>{s.rsi}</td>
-                    <td>{s.trend === "up" ? "▲ Up" : s.trend === "down" ? "▼ Down" : "— Flat"}</td>
-                    <td><Spark symbol={s.symbol} price={s.price} /></td>
-                    <td>
-                      {mode === "personal" && heldSymbols.has(s.symbol) && <span className="badge bg-warning text-dark me-1">★ You hold this</span>}
-                      {mode === "personal" && watchlist.includes(s.symbol) && <span className="badge bg-info me-1">☆ Watchlist</span>}
-                      <button className="btn btn-sm btn-outline-primary" onClick={() => toggleWatch(s.symbol)}>{watchlist.includes(s.symbol) ? "Unwatch" : "Watch"}</button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <Disclaimer />
-        </section>
-      )}
-
-      {view === "signals" && (
-        <section className="pt-3">
-          <div className="d-flex justify-content-between align-items-center flex-wrap gap-2">
-            <h2 className="h4 mb-0">Today&apos;s Buy Signals</h2>
-            <button className="btn btn-primary btn-sm" onClick={() => setRecomputedAt(new Date().toLocaleString("en-CA", { timeZone: "America/Toronto" }))}>Recompute now</button>
-          </div>
-          <p className="text-muted">As of {DATA_AS_OF} (latest daily refresh){recomputedAt ? ` · recomputed ${recomputedAt}` : ""}. Score ≥ 45, and the long supply/demand setup must still pass on recompute. Signals only — no live orders.</p>
-          {signals.length === 0 && (
-            <div className="alert alert-secondary">No buy signals pass the rules right now. That is an honest empty state: the universe is re-scored on the next refresh, and the Recompute button re-runs the check.</div>
-          )}
-          <div className="row g-3">
-            {signals.map((s) => (
-              <div className="col-md-6" key={s.symbol}>
-                <div className="card h-100">
-                  <div className="card-body">
-                    <div className="d-flex justify-content-between">
-                      <h3 className="h5 mb-1">{s.symbol} <small className="text-muted">${s.price.toFixed(2)}</small></h3>
-                      <span className="badge bg-primary">Score {s.score}</span>
-                    </div>
-                    <p className="small mb-1">Momentum {s.scoreBreakdown.momentum} · Value {s.scoreBreakdown.value} · Quality {s.scoreBreakdown.quality} · S&amp;D {s.scoreBreakdown.sdSetup}</p>
-                    <p className="small mb-1">Demand zone ${s.demandLow}–${s.demandHigh} · Entry ${s.entry} · Stop ${s.stop} · Target ${s.target} · <strong>R:R {s.rr}:1</strong></p>
-                    <p className="small mb-1"><strong>Linkage:</strong> {s.linkage} — {s.linkageNote}</p>
-                    <p className="small mb-1"><strong>Regime:</strong> {s.regime}</p>
-                    <p className="small mb-1">{s.reason}</p>
-                    <p className="small text-warning mb-2"><strong>Caution:</strong> {s.caution}</p>
-                    <div className="d-flex gap-2 flex-wrap">
-                      {s.isNewToday && <span className="badge bg-success">New today</span>}
-                      {mode === "personal" && heldSymbols.has(s.symbol) && <span className="badge bg-warning text-dark">★ You hold this</span>}
-                      {mode === "personal" && watchlist.includes(s.symbol) && <span className="badge bg-info">☆ On your watchlist</span>}
-                      <button className="btn btn-sm btn-outline-success" onClick={() => { paperBuy(s.symbol, 1000, "TFSA"); setView("paper"); }}>Paper buy $1,000</button>
-                      <button className="btn btn-sm btn-outline-secondary" onClick={() => toggleWatch(s.symbol)}>{watchlist.includes(s.symbol) ? "Remove from watchlist" : "Add to watchlist"}</button>
-                    </div>
-                  </div>
-                </div>
+      <div className="app-main">
+        <header className="app-topbar no-print sticky-top">
+          <div className="d-flex align-items-center gap-2 flex-wrap">
+            <strong className="d-lg-none me-1">InvestEasy</strong>
+            <span className="badge bg-success d-none d-md-inline">Paper-only</span>
+            <span className="text-muted small d-none d-md-inline">Data as of {DATA_AS_OF}</span>
+            <div className="ms-auto d-flex align-items-center gap-2">
+              <button className="btn btn-sm btn-outline-secondary" onClick={cycleTheme} aria-label="Cycle colour theme" title="Cycle theme: Auto → Light → Dark">
+                Theme: {themeLabel}
+              </button>
+              <div className="btn-group" role="group" aria-label="Mode">
+                <button className={`btn btn-sm ${mode === "personal" ? "btn-primary" : "btn-outline-primary"}`} onClick={() => setMode("personal")}>Personal</button>
+                <button className={`btn btn-sm ${mode === "shared" ? "btn-primary" : "btn-outline-primary"}`} onClick={() => setMode("shared")}>Shared</button>
               </div>
-            ))}
-          </div>
-          <Disclaimer />
-        </section>
-      )}
-
-      {view === "supply" && (
-        <section className="pt-3">
-          <h2 className="h4">Supply &amp; Demand Module</h2>
-          <p className="text-muted">BOS-validated swings, pre-impulse-candle zones. Default minimum R:R {MIN_RR_DEFAULT}. Zones are trusted only after a break of structure confirms them.</p>
-          <div className="row g-3">
-            <div className="col-md-6">
-              <div className="card"><div className="card-body">
-                <h3 className="h6">Strategy config (JSON)</h3>
-                <textarea className="form-control font-monospace" rows={11} value={sdConfig} onChange={(e) => setSdConfig(e.target.value)} aria-label="Supply and demand config JSON" />
-                <div className="d-flex gap-2 mt-2 flex-wrap">
-                  <button className="btn btn-sm btn-primary" onClick={() => {
-                    try { const c = JSON.parse(sdConfig); if (typeof c.minRR !== "number") throw new Error("minRR missing"); setSdMsg(`Config loaded: ${c.name ?? "custom"} — min R:R ${c.minRR}, BOS required: ${String(c.bosRequired)}.`); }
-                    catch (e) { setSdMsg(`Invalid JSON: ${(e as Error).message}`); }
-                  }}>Validate &amp; apply</button>
-                  <button className="btn btn-sm btn-outline-secondary" onClick={() => {
-                    const blob = new Blob([sdConfig], { type: "application/json" });
-                    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "supply-demand-config.json"; a.click();
-                  }}>Export JSON</button>
-                  <label className="btn btn-sm btn-outline-secondary mb-0">Import JSON
-                    <input type="file" accept="application/json" hidden onChange={async (e) => {
-                      const f = e.target.files?.[0]; if (!f) return;
-                      setSdConfig(await f.text()); setSdMsg("Imported — press Validate & apply.");
-                    }} />
-                  </label>
-                  <button className="btn btn-sm btn-outline-secondary" onClick={() => { setSdConfig(JSON.stringify(SD_DEFAULT_CONFIG, null, 2)); setSdMsg("Reset to default PriceAction_SupplyDemand_v1."); }}>Reset to default</button>
-                </div>
-                {sdMsg && <p className="small mt-2 mb-0">{sdMsg}</p>}
-              </div></div>
-            </div>
-            <div className="col-md-6">
-              <div className="card"><div className="card-body">
-                <h3 className="h6">How a zone is built</h3>
-                <ol className="small mb-0">
-                  <li>Find the impulse candle — the big move that started the trend.</li>
-                  <li>The zone is the price area of the candle just before it.</li>
-                  <li>Require a break of structure (BOS): price takes out the last swing high/low.</li>
-                  <li>Entry near the zone, stop just outside it, target at min R:R {MIN_RR_DEFAULT}.</li>
-                  <li>Setups below the minimum R:R are shown as failing — never hidden.</li>
-                </ol>
-              </div></div>
             </div>
           </div>
-          <h3 className="h6 mt-4">Zones — Top 20</h3>
-          <div className="table-responsive">
-            <table className="table table-striped align-middle">
-              <thead><tr><th>Stock</th><th>Price</th><th>Demand zone</th><th>Supply zone</th><th>Position</th><th>Setup score</th></tr></thead>
-              <tbody>
-                {top20.map((s) => (
-                  <tr key={s.symbol}>
-                    <td><strong>{s.symbol}</strong></td>
-                    <td>${s.price.toFixed(2)}</td>
-                    <td>${s.demandLow} – ${s.demandHigh}</td>
-                    <td>${s.supplyLow} – ${s.supplyHigh}</td>
-                    <td><ZoneBadge zone={s.zone} /></td>
-                    <td><ScoreBar v={s.sdSetup} /><span className="small">{s.sdSetup}/100</span></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <Disclaimer />
-        </section>
-      )}
+        </header>
 
-      {view === "chain" && (
-        <section className="pt-3">
-          <h2 className="h4">AI ↔ Energy Linkage &amp; Power-Chain Linked Triggers</h2>
-          <p className="text-muted">AI leaders: NVDA, AMD, AVGO, MSFT, GOOGL, AMZN, META (ANT in the cluster). Energy followers: XOM, CVX, COP, OXY, SLB + utilities. When a leader confirms, the chain arms the follower — the follower fires only on its own confirmation. If the leader fails, the chain cancels and says why. IBKR conditional orders and Fidelity contingent orders are one hand-set threshold on one order — this is a discovered linkage with confirmation, chain backtest and robo tilt, which none of the 16 assessed platforms pre-builds.</p>
-          <div className="row g-3">
-            {chains.map((c) => (
-              <div className="col-md-4" key={c.id}>
-                <div className={`card h-100 border-${c.status === "confirmed" ? "success" : c.status === "cancelled" ? "danger" : "warning"}`}>
-                  <div className="card-body">
-                    <h3 className="h6">{c.leader} → {c.followers.join(" + ")}</h3>
-                    <span className={`badge bg-${c.status === "confirmed" ? "success" : c.status === "cancelled" ? "danger" : "warning"}`}>{c.status.toUpperCase()}</span>
-                    <p className="small mt-2 mb-2">{c.reason}</p>
-                    <ol className="small mb-2">
-                      {c.steps.map((st, i) => (
-                        <li key={i}><strong>{st.name} — {st.symbol}:</strong> {st.state} — {st.detail}</li>
-                      ))}
-                    </ol>
-                    <div className="d-flex gap-2">
-                      <button className="btn btn-sm btn-outline-success" onClick={() => setChainSim((p) => ({ ...p, [c.id]: "Simulated: leader confirmed → follower checked its own setup and fired (paper). No live order." }))}>Simulate leader confirms</button>
-                      <button className="btn btn-sm btn-outline-danger" onClick={() => setChainSim((p) => ({ ...p, [c.id]: "Simulated: leader failed → chain cancelled before any follower fired. That is the protection working." }))}>Simulate leader fails</button>
-                    </div>
-                    {chainSim[c.id] && <p className="small mt-2 mb-0">{chainSim[c.id]}</p>}
-                  </div>
-                </div>
+        <nav className="mobile-nav no-print d-lg-none" aria-label="Sections">
+          {NAV.map((n) => (
+            <button key={n.id} className={`btn btn-sm ${view === n.id ? "btn-primary" : "btn-outline-secondary"} flex-shrink-0`} onClick={() => setView(n.id)}>
+              {n.label}
+            </button>
+          ))}
+        </nav>
+
+        <main className="container-fluid py-4 app-content">
+          <div className="hero p-4 mb-3">
+            <div className="d-flex flex-wrap justify-content-between align-items-start gap-3">
+              <div>
+                <h1 className="h2 mb-1">InvestEasy</h1>
+                <p className="mb-1">Free stock-analysis tool for your own investing — US + Canada, Top 500 ranked.</p>
+                <p className="mb-0 small">Bundled sample data as of {DATA_AS_OF}. Not live quotes — connect a live quote source for real-time prices. Paper-only: no broker, no live orders.</p>
               </div>
-            ))}
+              <div className="text-end small">{mode === "personal" ? "Personal (default): signals may reflect your holdings & watchlist." : "Shared: strictly impersonal — no tailoring to holdings or watchlist."}</div>
+            </div>
           </div>
-          <div className="alert alert-secondary mt-3 small">
-            <strong>Honest qualification:</strong> IBKR conditional orders (“buy AAPL if SPY drops 3%”) and Fidelity contingent orders exist, and TradingView multi-condition alerts are same-symbol only. None discovers the AI→energy linkage, pre-builds the chain, requires follower confirmation, backtests the chain, or tilts a robo on it.
-          </div>
-          <Disclaimer />
-        </section>
-      )}
-
-      {view === "backtest" && (
-        <section className="pt-3">
-          <h2 className="h4">Backtesting, Walk-Forward, Time Machine &amp; Closed-Loop Learning</h2>
-          <p className="text-muted">2-year validation runs on <strong>monthly bars, Nov 2024 – Nov 2026</strong> (25 bars). Daily stress tests use the ~62 daily bars the free quote source serves (~3 months) — that limit is stated, not hidden. A deeper daily data source is still needed for a true 2-year daily test.</p>
-
-          <div className="card mb-3 border-success"><div className="card-body">
-            <h3 className="h6">Loss-limit verification — the check that must pass</h3>
-            <ul className="mb-0 small">
-              <li>Risk per trade: <strong>{lossCheck.riskPerTradePct}% of the account</strong> (max $1,000 on $100,000).</li>
-              <li>Worst case in the verification table: <strong>{lossCheck.worstCase.trade} at {lossCheck.worstCase.lossUsd} = {lossCheck.worstCase.lossPct}% of the $100k paper account — within the 1% limit.</strong></li>
-              <li>Mean Reversion: expectancy <strong>{lossCheck.meanReversion.expectancyR}R — {lossCheck.meanReversion.verdict}</strong>.</li>
-              <li>{lossCheck.perTradeStopNote}</li>
-              <li><strong>Portfolio caveat:</strong> {lossCheck.portfolioCaveat}</li>
-            </ul>
-          </div></div>
 
           <div className="row g-3 mb-3">
-            <div className="col-md-3"><label className="form-label">Strategy</label>
-              <select className="form-select" value={btStrategy} onChange={(e) => setBtStrategy(e.target.value)}>{STRATEGIES.map((s) => <option key={s} value={s}>{s}</option>)}</select></div>
-            <div className="col-md-3"><label className="form-label">Stock</label>
-              <select className="form-select" value={btSymbol} onChange={(e) => setBtSymbol(e.target.value)}>{BACKTEST_STOCKS.map((s) => <option key={s} value={s}>{s}</option>)}</select></div>
-            <div className="col-md-6 d-flex align-items-end"><p className="small text-muted mb-1">Backtest runs on monthly bars Nov 2024 – Nov 2026. Peak/valley scorecards score the strategy at its equity high and low.</p></div>
+            <div className="col-md-4"><div className="card card-lift h-100"><div className="card-body"><h2 className="h6">Market regime</h2><Gauge pct={uptrendPct} label={regime.label} sub={regime.detail} /></div></div></div>
+            <div className="col-md-4"><div className="card card-lift h-100"><div className="card-body"><h2 className="h6">Paper account</h2><p className="mb-1 fw-bold">${accountValue.toLocaleString("en-CA", { maximumFractionDigits: 2 })} <small className="text-muted">(${(accountValue * FX_CAD_PER_USD).toLocaleString("en-CA", { maximumFractionDigits: 0 })} CAD at {FX_CAD_PER_USD})</small></p><p className="text-muted small mb-0">Cash ${cash.toLocaleString("en-CA", { maximumFractionDigits: 2 })} · Positions ${portfolioValue.toLocaleString("en-CA", { maximumFractionDigits: 2 })} · Virtual $100k start</p></div></div></div>
+            <div className="col-md-4"><div className="card card-lift h-100"><div className="card-body"><h2 className="h6">Today&apos;s signals</h2><p className="mb-1 fw-bold">{signals.length} buy signals from the Top 500</p>
+              <div className="progress mb-1" style={{ height: 10 }} role="img" aria-label={`${sigLinkageCounts.confirmed} chain-confirmed, ${sigLinkageCounts.armed} armed, ${sigLinkageCounts.none} standalone`}>
+                <div className="progress-bar bg-success" style={{ width: `${(sigLinkageCounts.confirmed / Math.max(1, signals.length)) * 100}%` }} />
+                <div className="progress-bar bg-warning" style={{ width: `${(sigLinkageCounts.armed / Math.max(1, signals.length)) * 100}%` }} />
+                <div className="progress-bar bg-secondary" style={{ width: `${(sigLinkageCounts.none / Math.max(1, signals.length)) * 100}%` }} />
+              </div>
+              <p className="text-muted small mb-0"><span className="text-success">● {sigLinkageCounts.confirmed} chain-confirmed</span> · <span className="text-warning">● {sigLinkageCounts.armed} armed</span> · <span className="text-secondary">● {sigLinkageCounts.none} standalone</span>. Score ≥ 45 with a live long supply/demand setup.</p></div></div></div>
           </div>
 
-          <h3 className="h6">2-year backtest — {btStrategy} on {BACKTEST_STOCKS.join(", ")} (monthly bars)</h3>
-          <div className="table-responsive mb-3">
-            <table className="table table-striped align-middle">
-              <thead><tr><th>Stock</th><th>Total return</th><th>Max drawdown</th><th>Win rate</th><th>Trades</th><th>Expectancy</th><th>Peak score</th><th>Valley score</th><th>Verdict</th></tr></thead>
-              <tbody>
-                {BACKTEST_STOCKS.map((sym) => {
-                  const r = backtestStrategy(btStrategy, sym, priceOf(sym));
-                  return (
-                    <tr key={sym}>
-                      <td><strong>{sym}</strong></td>
-                      <td className={r.totalReturnPct >= 0 ? "text-success" : "text-danger"}>{r.totalReturnPct >= 0 ? "+" : ""}{r.totalReturnPct}%</td>
-                      <td>{r.maxDrawdownPct}%</td>
-                      <td>{r.winRatePct}%</td>
-                      <td>{r.trades}</td>
-                      <td className={r.expectancyR >= 0 ? "text-success" : "text-danger"}>{r.expectancyR}R</td>
-                      <td>{r.peakScore}</td>
-                      <td>{r.valleyScore}</td>
-                      <td><span className={`badge bg-${r.verdict === "pass" ? "success" : r.verdict === "fail" ? "danger" : "warning"}`}>{r.verdict}</span><br /><span className="small text-muted">{r.note}</span></td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+          <div className="alert alert-info small">
+            <strong>Data honesty:</strong> daily bars cover only ~62 trading days (~3 months, Aug 28 – Nov 25, 2026) because the free quote source serves that much. The 2-year validation runs on real monthly bars (Nov 2024 – Nov 2026) with weekly bars for walk-forward. Both ranges are stated wherever they are used. A deeper daily data source is still needed for a true 2-year daily test.
           </div>
 
-          {(() => {
-            const wf = walkForward(btStrategy, btSymbol, priceOf(btSymbol));
-            const tm = timeMachine(tmSymbol, tmDate, priceOf(tmSymbol));
-            const loop = closedLoop(btSymbol, priceOf(btSymbol));
-            const stress = dailyStress(btSymbol, priceOf(btSymbol));
-            return (
-              <>
-                <div className="row g-3 mb-3">
-                  <div className="col-md-6"><div className="card h-100"><div className="card-body">
-                    <h3 className="h6">Walk-forward — {btStrategy} on {btSymbol}</h3>
-                    <p className="small mb-1">Tune year 1 (Nov 2024 – Oct 2025): expectancy <strong>{wf.inSample.expectancyR}R</strong>, return {wf.inSample.totalReturnPct}%.</p>
-                    <p className="small mb-1">Test untouched year 2 (Nov 2025 – Nov 2026): expectancy <strong>{wf.outSample.expectancyR}R</strong>, return {wf.outSample.totalReturnPct}%.</p>
-                    <p className="small mb-0">Decay: {wf.decayPct}R. {wf.flagged ? <span className="badge bg-warning text-dark">DECAY FLAGGED — treat with caution</span> : <span className="badge bg-success">No material decay</span>}</p>
-                  </div></div></div>
-                  <div className="col-md-6"><div className="card h-100"><div className="card-body">
-                    <h3 className="h6">Daily stress test — {btSymbol}</h3>
-                    <p className="small mb-1">Bars pooled: <strong>{stress.bars} daily bars</strong> ({stress.window}). Worst single day: <strong>{stress.worstDayPct}%</strong>.</p>
-                    <p className="small mb-0">{stress.note}</p>
-                  </div></div></div>
+          {view === "top20" && (
+            <section className="pt-3">
+              <h2 className="h4">Top 20 Buy — ranked from the Top 500</h2>
+              <p className="text-muted">Composite score = momentum 30% + value 20% + quality 20% + supply/demand setup 30%. {mode === "personal" ? "★ marks your holdings, ☆ your watchlist." : "Shared mode: holdings and watchlist are hidden."} Click a column heading to sort.</p>
+              <div className="row g-2 mb-3">
+                <div className="col-md-6"><input className="form-control" type="search" placeholder="Search symbol, name or sector…" value={topSearch} onChange={(e) => setTopSearch(e.target.value)} aria-label="Search the Top 20" /></div>
+                <div className="col-md-3">
+                  <select className="form-select" value={topZone} onChange={(e) => setTopZone(e.target.value)} aria-label="Filter by zone">
+                    <option value="all">All zones</option><option value="demand">Demand zone</option><option value="supply">Supply zone</option><option value="mid">Mid-range</option>
+                  </select>
                 </div>
-
-                <div className="card mb-3"><div className="card-body">
-                  <h3 className="h6">Time machine — predict from a past date using ONLY data up to that date</h3>
-                  <div className="row g-2 align-items-end">
-                    <div className="col-md-3"><label className="form-label">Stock</label>
-                      <select className="form-select" value={tmSymbol} onChange={(e) => setTmSymbol(e.target.value)}>{BACKTEST_STOCKS.map((s) => <option key={s} value={s}>{s}</option>)}</select></div>
-                    <div className="col-md-3"><label className="form-label">As-of date</label>
-                      <input type="date" className="form-control" value={tmDate} min="2024-11-01" max="2026-11-25" onChange={(e) => setTmDate(e.target.value)} /></div>
-                    <div className="col-md-6"><p className="small text-muted mb-1">No look-ahead: the prediction uses only bars up to the as-of date, then is checked against what actually happened.</p></div>
-                  </div>
-                  <p className="small mt-2 mb-1"><strong>Prediction at {tm.asOf} ({tmSymbol}):</strong> {tm.prediction} — predicted {tm.predictedMovePct}% over 3 months.</p>
-                  <p className="small mb-1">Actual: 1 month {tm.actual1m}% · 3 months {tm.actual3m}% · 6 months {tm.actual6m}%.</p>
-                  <p className="small mb-0">{tm.errorNote}</p>
-                  <p className="small text-muted mb-0 mt-2">Worked example pre-loaded: NVDA as of May 1, 2026 (6 months ago) — the same calculation above.</p>
-                </div></div>
-
-                <div className="card mb-3"><div className="card-body">
-                  <h3 className="h6">Closed-loop learning — {btSymbol} (auto-tune with overfitting rollback)</h3>
-                  <div className="table-responsive"><table className="table table-sm align-middle">
-                    <thead><tr><th>Iteration</th><th>Parameters</th><th>In-sample error</th><th>Out-of-sample error</th><th>Action</th></tr></thead>
+                <div className="col-md-3 d-flex align-items-center"><span className="small text-muted">{topSort.sorted.length} of 20 shown</span></div>
+              </div>
+              {topSort.sorted.length === 0 ? (
+                <div className="alert alert-secondary">No stocks match that search. Clear the search or zone filter to see the Top 20 again.</div>
+              ) : (
+                <div className="table-responsive">
+                  <table className="table table-striped table-hover align-middle">
+                    <thead><tr><SortTh label="#" k="rank" sort={topSort} /><SortTh label="Stock" k="symbol" sort={topSort} /><SortTh label="Price" k="price" sort={topSort} /><SortTh label="Score" k="score" sort={topSort} /><th>Zone</th><SortTh label="RSI" k="rsi" sort={topSort} /><SortTh label="Trend" k="trend" sort={topSort} /><th>2-yr monthly</th><th></th></tr></thead>
                     <tbody>
-                      {loop.map((r) => (
-                        <tr key={r.iteration}><td>{r.iteration}</td><td>{r.param}</td><td>{r.inSampleError}</td><td>{r.outSampleError}</td><td>{r.action}</td></tr>
+                      {topSort.sorted.map((s) => (
+                        <tr key={s.symbol}>
+                          <td>{top20.indexOf(s) + 1}</td>
+                          <td><strong>{s.symbol}</strong> <span className="text-muted small">{s.name}</span><br /><span className="badge bg-light text-dark">{s.sector} · {s.country}</span></td>
+                          <td>${s.price.toFixed(2)}<br /><span className={s.price >= s.prevClose ? "text-success small" : "text-danger small"}>{s.price >= s.prevClose ? "▲" : "▼"} vs prev close</span></td>
+                          <td style={{ minWidth: 130 }}><strong>{s.score}</strong><ScoreBar v={s.score} /><span className="small text-muted">M{s.momentum} · V{s.value} · Q{s.quality} · S&amp;D{s.sdSetup}</span></td>
+                          <td><ZoneBadge zone={s.zone} /><br /><span className="small text-muted">D ${s.demandLow}–${s.demandHigh}</span></td>
+                          <td>{s.rsi}</td>
+                          <td>{s.trend === "up" ? "▲ Up" : s.trend === "down" ? "▼ Down" : "— Flat"}</td>
+                          <td><Spark symbol={s.symbol} price={s.price} /></td>
+                          <td>
+                            {mode === "personal" && heldSymbols.has(s.symbol) && <span className="badge bg-warning text-dark me-1">★ You hold this</span>}
+                            {mode === "personal" && watchlist.includes(s.symbol) && <span className="badge bg-info me-1">☆ Watchlist</span>}
+                            <button className="btn btn-sm btn-outline-primary" onClick={() => toggleWatch(s.symbol)}>{watchlist.includes(s.symbol) ? "Unwatch" : "Watch"}</button>
+                          </td>
+                        </tr>
                       ))}
                     </tbody>
-                  </table></div>
-                  <p className="small mb-0">In-sample and out-of-sample are shown separately. When out-of-sample error worsens, the change is rolled back — that is the overfitting guard.</p>
-                </div></div>
-              </>
-            );
-          })()}
-          <Disclaimer />
-        </section>
-      )}
-
-      {view === "paper" && (
-        <section className="pt-3">
-          <h2 className="h4">Paper Trading — virtual $100,000</h2>
-          <p className="text-muted">Fractional shares. No broker connected, no live orders. Positions, GTT triggers and journal entries are saved in this browser only.</p>
-          {tradeMsg && <div className="alert alert-info">{tradeMsg}</div>}
-          <div className="row g-3">
-            <div className="col-md-4"><div className="card"><div className="card-body">
-              <h3 className="h6">Buy (paper)</h3>
-              <label className="form-label">Stock</label>
-              <select className="form-select mb-2" value={buySymbol} onChange={(e) => setBuySymbol(e.target.value)}>{stocks.slice(0, 60).map((s) => <option key={s.symbol} value={s.symbol}>{s.symbol} — ${s.price.toFixed(2)}</option>)}</select>
-              <label className="form-label">Amount (USD)</label>
-              <input className="form-control mb-2" value={buyAmount} onChange={(e) => setBuyAmount(e.target.value)} inputMode="decimal" />
-              <label className="form-label">Account</label>
-              <select className="form-select mb-2" value={buyAccount} onChange={(e) => setBuyAccount(e.target.value as Position["account"])}><option>TFSA</option><option>RRSP</option><option>Non-registered</option><option>IRA</option></select>
-              <button className="btn btn-success w-100" onClick={() => paperBuy(buySymbol, parseFloat(buyAmount) || 0, buyAccount)}>Paper buy</button>
-              <p className="small text-muted mt-2 mb-0">Cash available: ${cash.toLocaleString("en-CA", { maximumFractionDigits: 2 })}</p>
-            </div></div></div>
-            <div className="col-md-4"><div className="card"><div className="card-body">
-              <h3 className="h6">GTT standing trigger (up to 1 year, OCO)</h3>
-              <p className="small text-muted">Borrowed from Zerodha GTT: a standing order that fires at the trigger price, then exits at target or stop — whichever comes first.</p>
-              <label className="form-label">Stock</label>
-              <select className="form-select mb-2" value={gttSymbol} onChange={(e) => setGttSymbol(e.target.value)}>{stocks.slice(0, 60).map((s) => <option key={s.symbol} value={s.symbol}>{s.symbol}</option>)}</select>
-              <div className="row g-2">
-                <div className="col-4"><label className="form-label">Trigger $</label><input className="form-control" value={gttTrigger} onChange={(e) => setGttTrigger(e.target.value)} inputMode="decimal" /></div>
-                <div className="col-4"><label className="form-label">Target $</label><input className="form-control" value={gttTarget} onChange={(e) => setGttTarget(e.target.value)} inputMode="decimal" /></div>
-                <div className="col-4"><label className="form-label">Stop $</label><input className="form-control" value={gttStop} onChange={(e) => setGttStop(e.target.value)} inputMode="decimal" /></div>
-              </div>
-              <button className="btn btn-primary w-100 mt-2" onClick={addGtt}>Set standing trigger</button>
-              {gtts.length > 0 && <ul className="small mt-2 mb-0">{gtts.map((g) => <li key={g.id}>{g.symbol}: trigger ${g.trigger} → target ${g.target} / stop ${g.stop} · {g.status} · {g.created}</li>)}</ul>}
-            </div></div></div>
-            <div className="col-md-4"><div className="card"><div className="card-body">
-              <h3 className="h6">Basket order — buy the set, see the total first</h3>
-              <p className="small text-muted">Basket: {basket.join(", ")} — $1,000 each.</p>
-              <p className="fw-bold">Total cost up front: ${(basket.reduce((a, s) => a + 1000, 0)).toLocaleString("en-CA")}</p>
-              <button className="btn btn-outline-primary w-100" onClick={() => { basket.forEach((s) => paperBuy(s, 1000, "TFSA")); setTradeMsg(`Basket paper-bought: ${basket.join(", ")} — $1,000 each, TFSA. No live order placed.`); }}>Paper-buy basket ($1,000 each)</button>
-              <div className="mt-2">
-                <label className="form-label">Basket symbols (comma-separated)</label>
-                <input className="form-control" value={basket.join(", ")} onChange={(e) => setBasket(e.target.value.split(",").map((s) => s.trim().toUpperCase()).filter(Boolean))} />
-              </div>
-            </div></div></div>
-          </div>
-
-          <h3 className="h6 mt-4">Open paper positions</h3>
-          {positions.length === 0 ? <p className="text-muted">No open paper positions yet — buy above, or use a one-tap paper buy from Today&apos;s Buy Signals.</p> : (
-            <div className="table-responsive"><table className="table table-striped align-middle">
-              <thead><tr><th>Stock</th><th>Shares</th><th>Avg cost</th><th>Price</th><th>Value</th><th>P&amp;L</th><th>Account</th><th></th></tr></thead>
-              <tbody>
-                {positions.map((p) => {
-                  const v = p.shares * priceOf(p.symbol);
-                  const pnl = v - p.shares * p.avgCost;
-                  return (
-                    <tr key={`${p.symbol}-${p.account}`}>
-                      <td><strong>{p.symbol}</strong></td><td>{p.shares.toFixed(4)}</td><td>${p.avgCost.toFixed(2)}</td>
-                      <td>${priceOf(p.symbol).toFixed(2)}</td><td>${v.toFixed(2)}</td>
-                      <td className={pnl >= 0 ? "text-success" : "text-danger"}>{pnl >= 0 ? "+" : ""}${pnl.toFixed(2)}</td>
-                      <td>{p.account}</td>
-                      <td><button className="btn btn-sm btn-outline-danger" onClick={() => paperSell(p.symbol, p.account)}>Sell (paper)</button></td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table></div>
+                  </table>
+                </div>
+              )}
+              <Disclaimer />
+            </section>
           )}
 
-          <div className="card mt-3"><div className="card-body">
-            <h3 className="h6">Historical replay — practice on the past</h3>
-            <div className="row g-2 align-items-end">
-              <div className="col-md-3"><label className="form-label">Stock</label>
-                <select className="form-select" value={replaySymbol} onChange={(e) => { setReplaySymbol(e.target.value); setReplayIdx(0); }}>{BACKTEST_STOCKS.map((s) => <option key={s} value={s}>{s}</option>)}</select></div>
-              <div className="col-md-6"><label className="form-label">Month {replayIdx + 1} of {replayBars.length} — {replayBar.date} · close ${replayBar.close.toFixed(2)}</label>
-                <input type="range" className="form-range" min={0} max={replayBars.length - 1} value={replayIdx} onChange={(e) => setReplayIdx(parseInt(e.target.value, 10))} /></div>
-              <div className="col-md-3"><button className="btn btn-outline-primary w-100" onClick={() => setReplayIdx((i) => Math.min(replayBars.length - 1, i + 1))}>Next month →</button></div>
-            </div>
-            <p className="small text-muted mb-0 mt-2">Replay walks the monthly bars Nov 2024 – Nov 2026 one month at a time, so you can practise the decision without seeing the future — the same no-look-ahead rule as the Time Machine.</p>
-          </div></div>
-          <Disclaimer />
-        </section>
-      )}
+          {view === "signals" && (
+            <section className="pt-3">
+              <div className="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <h2 className="h4 mb-0">Today&apos;s Buy Signals</h2>
+                <button className="btn btn-primary btn-sm" onClick={() => { setRecomputedAt(new Date().toLocaleString("en-CA", { timeZone: "America/Toronto" })); pushToast("Signals recomputed from the latest daily refresh.", "info"); }}>Recompute now</button>
+              </div>
+              <p className="text-muted">As of {DATA_AS_OF} (latest daily refresh){recomputedAt ? ` · recomputed ${recomputedAt}` : ""}. Score ≥ 45, and the long supply/demand setup must still pass on recompute. Signals only — no live orders.</p>
+              <div className="row g-2 mb-3">
+                <div className="col-md-6"><input className="form-control" type="search" placeholder="Search signals by symbol…" value={sigSearch} onChange={(e) => setSigSearch(e.target.value)} aria-label="Search buy signals" /></div>
+                <div className="col-md-6 d-flex align-items-center"><span className="small text-muted">{filteredSignals.length} of {signals.length} signals shown</span></div>
+              </div>
+              {signals.length === 0 && (
+                <div className="alert alert-secondary">No buy signals pass the rules right now. That is an honest empty state: the universe is re-scored on the next refresh, and the Recompute button re-runs the check.</div>
+              )}
+              {signals.length > 0 && filteredSignals.length === 0 && (
+                <div className="alert alert-secondary">No signals match that search. Clear it to see all {signals.length} signals.</div>
+              )}
+              <div className="row g-3">
+                {filteredSignals.map((s) => (
+                  <div className="col-md-6" key={s.symbol}>
+                    <div className="card card-lift h-100">
+                      <div className="card-body">
+                        <div className="d-flex justify-content-between">
+                          <h3 className="h5 mb-1">{s.symbol} <small className="text-muted">${s.price.toFixed(2)}</small></h3>
+                          <span className="badge bg-primary">Score {s.score}</span>
+                        </div>
+                        <p className="small mb-1">Momentum {s.scoreBreakdown.momentum} · Value {s.scoreBreakdown.value} · Quality {s.scoreBreakdown.quality} · S&amp;D {s.scoreBreakdown.sdSetup}</p>
+                        <p className="small mb-1">Demand zone ${s.demandLow}–${s.demandHigh} · Entry ${s.entry} · Stop ${s.stop} · Target ${s.target} · <strong>R:R {s.rr}:1</strong></p>
+                        <p className="small mb-1"><strong>Linkage:</strong> {s.linkage} — {s.linkageNote}</p>
+                        <p className="small mb-1"><strong>Regime:</strong> {s.regime}</p>
+                        <p className="small mb-1">{s.reason}</p>
+                        <p className="small text-warning mb-2"><strong>Caution:</strong> {s.caution}</p>
+                        <div className="d-flex gap-2 flex-wrap">
+                          {s.isNewToday && <span className="badge bg-success">New today</span>}
+                          {mode === "personal" && heldSymbols.has(s.symbol) && <span className="badge bg-warning text-dark">★ You hold this</span>}
+                          {mode === "personal" && watchlist.includes(s.symbol) && <span className="badge bg-info">☆ On your watchlist</span>}
+                          <button className="btn btn-sm btn-outline-success" onClick={() => openBuyModal(s.symbol, "1000")}>Paper buy $1,000</button>
+                          <button className="btn btn-sm btn-outline-secondary" onClick={() => toggleWatch(s.symbol)}>{watchlist.includes(s.symbol) ? "Remove from watchlist" : "Add to watchlist"}</button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <Disclaimer />
+            </section>
+          )}
 
-      {view === "portfolio" && (
-        <section className="pt-3">
-          <h2 className="h4">Portfolio — TFSA / RRSP / Non-registered / IRA</h2>
-          <p className="text-muted">CAD totals at the live FX rate {FX_CAD_PER_USD} CAD per USD. Your demo holdings are shown below; paper positions from the Paper Trading tab are included at the bottom.</p>
-          <div className="table-responsive">
-            <table className="table table-striped align-middle">
-              <thead><tr><th>Stock</th><th>Shares</th><th>Avg cost (USD)</th><th>Price (USD)</th><th>Value (USD)</th><th>Value (CAD)</th><th>Account</th></tr></thead>
-              <tbody>
-                {holdings.map((h) => {
-                  const v = h.shares * priceOf(h.symbol);
-                  return (
-                    <tr key={`${h.symbol}-${h.account}`}>
-                      <td><strong>{h.symbol}</strong></td><td>{h.shares}</td><td>${h.avgCost.toFixed(2)}</td>
-                      <td>${priceOf(h.symbol).toFixed(2)}</td><td>${v.toLocaleString("en-CA", { maximumFractionDigits: 2 })}</td>
-                      <td>${(v * FX_CAD_PER_USD).toLocaleString("en-CA", { maximumFractionDigits: 2 })}</td><td>{h.account}</td>
+          {view === "supply" && (
+            <section className="pt-3">
+              <h2 className="h4">Supply &amp; Demand Module</h2>
+              <p className="text-muted">BOS-validated swings, pre-impulse-candle zones. Default minimum R:R {MIN_RR_DEFAULT}. Zones are trusted only after a break of structure confirms them.</p>
+              <div className="row g-3">
+                <div className="col-md-6">
+                  <div className="card"><div className="card-body">
+                    <h3 className="h6">Strategy config (JSON)</h3>
+                    <textarea className="form-control font-monospace" rows={11} value={sdConfig} onChange={(e) => setSdConfig(e.target.value)} aria-label="Supply and demand config JSON" />
+                    <div className="d-flex gap-2 mt-2 flex-wrap">
+                      <button className="btn btn-sm btn-primary" onClick={() => {
+                        try { const c = JSON.parse(sdConfig); if (typeof c.minRR !== "number") throw new Error("minRR missing"); setSdMsg(`Config loaded: ${c.name ?? "custom"} — min R:R ${c.minRR}, BOS required: ${String(c.bosRequired)}.`); pushToast("Supply & demand config validated and applied."); }
+                        catch (e) { setSdMsg(`Invalid JSON: ${(e as Error).message}`); pushToast(`Invalid config JSON: ${(e as Error).message}`, "danger"); }
+                      }}>Validate &amp; apply</button>
+                      <button className="btn btn-sm btn-outline-secondary" onClick={() => {
+                        const blob = new Blob([sdConfig], { type: "application/json" });
+                        const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "supply-demand-config.json"; a.click();
+                        pushToast("Config exported as supply-demand-config.json.", "info");
+                      }}>Export JSON</button>
+                      <label className="btn btn-sm btn-outline-secondary mb-0">Import JSON
+                        <input type="file" accept="application/json" hidden onChange={async (e) => {
+                          const f = e.target.files?.[0]; if (!f) return;
+                          setSdConfig(await f.text()); setSdMsg("Imported — press Validate & apply.");
+                        }} />
+                      </label>
+                      <button className="btn btn-sm btn-outline-secondary" onClick={() => { setSdConfig(JSON.stringify(SD_DEFAULT_CONFIG, null, 2)); setSdMsg("Reset to default PriceAction_SupplyDemand_v1."); pushToast("Config reset to default PriceAction_SupplyDemand_v1.", "info"); }}>Reset to default</button>
+                    </div>
+                    {sdMsg && <p className="small mt-2 mb-0">{sdMsg}</p>}
+                  </div></div>
+                </div>
+                <div className="col-md-6">
+                  <div className="card"><div className="card-body">
+                    <h3 className="h6">How a zone is built</h3>
+                    <ol className="small mb-0">
+                      <li>Find the impulse candle — the big move that started the trend.</li>
+                      <li>The zone is the price area of the candle just before it.</li>
+                      <li>Require a break of structure (BOS): price takes out the last swing high/low.</li>
+                      <li>Entry near the zone, stop just outside it, target at min R:R {MIN_RR_DEFAULT}.</li>
+                      <li>Setups below the minimum R:R are shown as failing — never hidden.</li>
+                    </ol>
+                  </div></div>
+                </div>
+              </div>
+              <h3 className="h6 mt-4">Zones — Top 20</h3>
+              <div className="row g-2 mb-3">
+                <div className="col-md-6"><input className="form-control" type="search" placeholder="Search zones by symbol…" value={sdSearch} onChange={(e) => setSdSearch(e.target.value)} aria-label="Search supply and demand zones" /></div>
+              </div>
+              {sdSort.sorted.length === 0 ? (
+                <div className="alert alert-secondary">No zones match that search.</div>
+              ) : (
+                <div className="table-responsive">
+                  <table className="table table-striped table-hover align-middle">
+                    <thead><tr><SortTh label="Stock" k="symbol" sort={sdSort} /><SortTh label="Price" k="price" sort={sdSort} /><th>Demand zone</th><th>Supply zone</th><th>Position</th><SortTh label="Setup score" k="sdSetup" sort={sdSort} /></tr></thead>
+                    <tbody>
+                      {sdSort.sorted.map((s) => (
+                        <tr key={s.symbol}>
+                          <td><strong>{s.symbol}</strong></td>
+                          <td>${s.price.toFixed(2)}</td>
+                          <td>${s.demandLow} – ${s.demandHigh}</td>
+                          <td>${s.supplyLow} – ${s.supplyHigh}</td>
+                          <td><ZoneBadge zone={s.zone} /></td>
+                          <td><ScoreBar v={s.sdSetup} /><span className="small">{s.sdSetup}/100</span></td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+              <Disclaimer />
+            </section>
+          )}
+
+          {view === "chain" && (
+            <section className="pt-3">
+              <h2 className="h4">AI ↔ Energy Linkage &amp; Power-Chain Linked Triggers</h2>
+              <p className="text-muted">AI leaders: NVDA, AMD, AVGO, MSFT, GOOGL, AMZN, META (ANT in the cluster). Energy followers: XOM, CVX, COP, OXY, SLB + utilities. When a leader confirms, the chain arms the follower — the follower fires only on its own confirmation. If the leader fails, the chain cancels and says why. IBKR conditional orders and Fidelity contingent orders are one hand-set threshold on one order — this is a discovered linkage with confirmation, chain backtest and robo tilt, which none of the 16 assessed platforms pre-builds.</p>
+              <div className="row g-3">
+                {chains.map((c) => (
+                  <div className="col-md-4" key={c.id}>
+                    <div className={`card card-lift h-100 border-${c.status === "confirmed" ? "success" : c.status === "cancelled" ? "danger" : "warning"}`}>
+                      <div className="card-body">
+                        <h3 className="h6">{c.leader} → {c.followers.join(" + ")}</h3>
+                        <span className={`badge bg-${c.status === "confirmed" ? "success" : c.status === "cancelled" ? "danger" : "warning"}`}>{c.status.toUpperCase()}</span>
+                        <p className="small mt-2 mb-2">{c.reason}</p>
+                        <ol className="small mb-2">
+                          {c.steps.map((st, i) => (
+                            <li key={i}><strong>{st.name} — {st.symbol}:</strong> {st.state} — {st.detail}</li>
+                          ))}
+                        </ol>
+                        <div className="d-flex gap-2">
+                          <button className="btn btn-sm btn-outline-success" onClick={() => { setChainSim((p) => ({ ...p, [c.id]: "Simulated: leader confirmed → follower checked its own setup and fired (paper). No live order." })); pushToast(`Chain ${c.leader} → ${c.followers.join(" + ")}: leader-confirm simulation run.`, "info"); }}>Simulate leader confirms</button>
+                          <button className="btn btn-sm btn-outline-danger" onClick={() => { setChainSim((p) => ({ ...p, [c.id]: "Simulated: leader failed → chain cancelled before any follower fired. That is the protection working." })); pushToast(`Chain ${c.leader} → ${c.followers.join(" + ")}: leader-fail simulation run — chain cancelled.`, "info"); }}>Simulate leader fails</button>
+                        </div>
+                        {chainSim[c.id] && <p className="small mt-2 mb-0">{chainSim[c.id]}</p>}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <div className="alert alert-secondary mt-3 small">
+                <strong>Honest qualification:</strong> IBKR conditional orders (“buy AAPL if SPY drops 3%”) and Fidelity contingent orders exist, and TradingView multi-condition alerts are same-symbol only. None discovers the AI→energy linkage, pre-builds the chain, requires follower confirmation, backtests the chain, or tilts a robo on it.
+              </div>
+              <Disclaimer />
+            </section>
+          )}
+
+          {view === "backtest" && (
+            <section className="pt-3">
+              <h2 className="h4">Backtesting, Walk-Forward, Time Machine &amp; Closed-Loop Learning</h2>
+              <p className="text-muted">2-year validation runs on <strong>monthly bars, Nov 2024 – Nov 2026</strong> (25 bars). Daily stress tests use the ~62 daily bars the free quote source serves (~3 months) — that limit is stated, not hidden. A deeper daily data source is still needed for a true 2-year daily test.</p>
+
+              <div className="card mb-3 border-success"><div className="card-body">
+                <h3 className="h6">Loss-limit verification — the check that must pass</h3>
+                <ul className="mb-0 small">
+                  <li>Risk per trade: <strong>{lossCheck.riskPerTradePct}% of the account</strong> (max $1,000 on $100,000).</li>
+                  <li>Worst case in the verification table: <strong>{lossCheck.worstCase.trade} at {lossCheck.worstCase.lossUsd} = {lossCheck.worstCase.lossPct}% of the $100k paper account — within the 1% limit.</strong></li>
+                  <li>Mean Reversion: expectancy <strong>{lossCheck.meanReversion.expectancyR}R — {lossCheck.meanReversion.verdict}</strong>.</li>
+                  <li>{lossCheck.perTradeStopNote}</li>
+                  <li><strong>Portfolio caveat:</strong> {lossCheck.portfolioCaveat}</li>
+                </ul>
+              </div></div>
+
+              <div className="row g-3 mb-3">
+                <div className="col-md-3"><label className="form-label">Strategy</label>
+                  <select className="form-select" value={btStrategy} onChange={(e) => setBtStrategy(e.target.value)}>{STRATEGIES.map((s) => <option key={s} value={s}>{s}</option>)}</select></div>
+                <div className="col-md-3"><label className="form-label">Stock</label>
+                  <select className="form-select" value={btSymbol} onChange={(e) => setBtSymbol(e.target.value)}>{BACKTEST_STOCKS.map((s) => <option key={s} value={s}>{s}</option>)}</select></div>
+                <div className="col-md-6 d-flex align-items-end"><p className="small text-muted mb-1">Backtest runs on monthly bars Nov 2024 – Nov 2026. Peak/valley scorecards score the strategy at its equity high and low.</p></div>
+              </div>
+
+              {(btRunning || btProgress < 100) && (
+                <div className="mb-3" aria-live="polite">
+                  <div className="d-flex justify-content-between small"><span>{btRunning ? `Running backtest — ${btStrategy} on ${btSymbol}…` : "Backtest complete."}</span><span>{btProgress}%</span></div>
+                  <div className="progress" role="progressbar" aria-valuenow={btProgress} aria-valuemin={0} aria-valuemax={100}>
+                    <div className="progress-bar progress-bar-striped progress-bar-animated" style={{ width: `${btProgress}%` }} />
+                  </div>
+                </div>
+              )}
+
+              <div className="card mb-3"><div className="card-body">
+                <h3 className="h6">Price path — {btSymbol}</h3>
+                <PricePath symbol={btSymbol} price={priceOf(btSymbol)} />
+              </div></div>
+
+              <h3 className="h6">2-year backtest — {btStrategy} on {BACKTEST_STOCKS.join(", ")} (monthly bars)</h3>
+              <div className="row g-3 mb-3">
+                <div className="col-md-8"><VerdictBar pass={btCounts.pass} watch={btCounts.watch} fail={btCounts.fail} /></div>
+                <div className="col-md-4">
+                  <select className="form-select" value={btVerdict} onChange={(e) => setBtVerdict(e.target.value)} aria-label="Filter backtest rows by verdict">
+                    <option value="all">All verdicts</option><option value="pass">Pass only</option><option value="watch">Watch only</option><option value="fail">Fail only</option>
+                  </select>
+                </div>
+              </div>
+              <div className="table-responsive mb-3">
+                <table className="table table-striped table-hover align-middle">
+                  <thead><tr><SortTh label="Stock" k="sym" sort={btSort} /><SortTh label="Total return" k="totalReturnPct" sort={btSort} /><SortTh label="Max drawdown" k="maxDrawdownPct" sort={btSort} /><SortTh label="Win rate" k="winRatePct" sort={btSort} /><th>Trades</th><SortTh label="Expectancy" k="expectancyR" sort={btSort} /><th>Peak score</th><th>Valley score</th><th>Verdict</th></tr></thead>
+                  <tbody>
+                    {btSort.sorted.map(({ sym, r }) => (
+                      <tr key={sym}>
+                        <td><strong>{sym}</strong></td>
+                        <td className={r.totalReturnPct >= 0 ? "text-success" : "text-danger"}>{r.totalReturnPct >= 0 ? "+" : ""}{r.totalReturnPct}%</td>
+                        <td>{r.maxDrawdownPct}%</td>
+                        <td>{r.winRatePct}%</td>
+                        <td>{r.trades}</td>
+                        <td className={r.expectancyR >= 0 ? "text-success" : "text-danger"}>{r.expectancyR}R</td>
+                        <td>{r.peakScore}</td>
+                        <td>{r.valleyScore}</td>
+                        <td><span className={`badge bg-${r.verdict === "pass" ? "success" : r.verdict === "fail" ? "danger" : "warning"}`}>{r.verdict}</span><br /><span className="small text-muted">{r.note}</span></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              {(() => {
+                const wf = walkForward(btStrategy, btSymbol, priceOf(btSymbol));
+                const tm = timeMachine(tmSymbol, tmDate, priceOf(tmSymbol));
+                const loop = closedLoop(btSymbol, priceOf(btSymbol));
+                const stress = dailyStress(btSymbol, priceOf(btSymbol));
+                return (
+                  <>
+                    <div className="row g-3 mb-3">
+                      <div className="col-md-6"><div className="card h-100"><div className="card-body">
+                        <h3 className="h6">Walk-forward — {btStrategy} on {btSymbol}</h3>
+                        <ExpectancyBars inR={wf.inSample.expectancyR} outR={wf.outSample.expectancyR} />
+                        <p className="small mb-1">Tune year 1 (Nov 2024 – Oct 2025): expectancy <strong>{wf.inSample.expectancyR}R</strong>, return {wf.inSample.totalReturnPct}%.</p>
+                        <p className="small mb-1">Test untouched year 2 (Nov 2025 – Nov 2026): expectancy <strong>{wf.outSample.expectancyR}R</strong>, return {wf.outSample.totalReturnPct}%.</p>
+                        <p className="small mb-0">Decay: {wf.decayPct}R. {wf.flagged ? <span className="badge bg-warning text-dark">DECAY FLAGGED — treat with caution</span> : <span className="badge bg-success">No material decay</span>}</p>
+                      </div></div></div>
+                      <div className="col-md-6"><div className="card h-100"><div className="card-body">
+                        <h3 className="h6">Daily stress test — {btSymbol}</h3>
+                        <p className="small mb-1">Bars pooled: <strong>{stress.bars} daily bars</strong> ({stress.window}). Worst single day: <strong>{stress.worstDayPct}%</strong>.</p>
+                        <p className="small mb-0">{stress.note}</p>
+                      </div></div></div>
+                    </div>
+
+                    <div className="card mb-3"><div className="card-body">
+                      <h3 className="h6">Time machine — predict from a past date using ONLY data up to that date</h3>
+                      <div className="row g-2 align-items-end">
+                        <div className="col-md-3"><label className="form-label">Stock</label>
+                          <select className="form-select" value={tmSymbol} onChange={(e) => setTmSymbol(e.target.value)}>{BACKTEST_STOCKS.map((s) => <option key={s} value={s}>{s}</option>)}</select></div>
+                        <div className="col-md-3"><label className="form-label">As-of date</label>
+                          <input type="date" className="form-control" value={tmDate} min="2024-11-01" max="2026-11-25" onChange={(e) => setTmDate(e.target.value)} /></div>
+                        <div className="col-md-6"><p className="small text-muted mb-1">No look-ahead: the prediction uses only bars up to the as-of date, then is checked against what actually happened.</p></div>
+                      </div>
+                      <p className="small mt-2 mb-1"><strong>Prediction at {tm.asOf} ({tmSymbol}):</strong> {tm.prediction} — predicted {tm.predictedMovePct}% over 3 months.</p>
+                      <p className="small mb-1">Actual: 1 month {tm.actual1m}% · 3 months {tm.actual3m}% · 6 months {tm.actual6m}%.</p>
+                      <p className="small mb-0">{tm.errorNote}</p>
+                      <p className="small text-muted mb-0 mt-2">Worked example pre-loaded: NVDA as of May 1, 2026 (6 months ago) — the same calculation above.</p>
+                    </div></div>
+
+                    <div className="card mb-3"><div className="card-body">
+                      <h3 className="h6">Closed-loop learning — {btSymbol} (auto-tune with overfitting rollback)</h3>
+                      <div className="table-responsive"><table className="table table-sm align-middle">
+                        <thead><tr><th>Iteration</th><th>Parameters</th><th>In-sample error</th><th>Out-of-sample error</th><th>Action</th></tr></thead>
+                        <tbody>
+                          {loop.map((r) => (
+                            <tr key={r.iteration}><td>{r.iteration}</td><td>{r.param}</td><td>{r.inSampleError}</td><td>{r.outSampleError}</td><td>{r.action}</td></tr>
+                          ))}
+                        </tbody>
+                      </table></div>
+                      <p className="small mb-0">In-sample and out-of-sample are shown separately. When out-of-sample error worsens, the change is rolled back — that is the overfitting guard.</p>
+                    </div></div>
+                  </>
+                );
+              })()}
+              <Disclaimer />
+            </section>
+          )}
+
+          {view === "paper" && (
+            <section className="pt-3">
+              <h2 className="h4">Paper Trading — virtual $100,000</h2>
+              <p className="text-muted">Fractional shares. No broker connected, no live orders. Positions, GTT triggers and journal entries are saved in this browser only.</p>
+              <div className="row g-3">
+                <div className="col-md-4"><div className="card card-lift"><div className="card-body">
+                  <h3 className="h6">Buy (paper)</h3>
+                  <p className="small text-muted">Open a buy ticket — pick the stock, amount and account, then confirm. Nothing is a live order.</p>
+                  <p className="small mb-2">Cash available: ${cash.toLocaleString("en-CA", { maximumFractionDigits: 2 })}</p>
+                  <button className="btn btn-success w-100" onClick={() => openBuyModal("NVDA", "1000")}>Open buy ticket</button>
+                </div></div></div>
+                <div className="col-md-4"><div className="card card-lift"><div className="card-body">
+                  <h3 className="h6">GTT standing trigger (up to 1 year, OCO)</h3>
+                  <p className="small text-muted">Borrowed from Zerodha GTT: a standing order that fires at the trigger price, then exits at target or stop — whichever comes first.</p>
+                  <button className="btn btn-primary w-100" onClick={() => { setGttErr(""); setModal("gtt"); }}>New standing trigger</button>
+                  {gtts.length > 0 && (
+                    <ul className="small mt-2 mb-0">
+                      {gtts.map((g) => (
+                        <li key={g.id}>{g.symbol}: trigger ${g.trigger} → target ${g.target} / stop ${g.stop} · <span className="badge bg-primary">{g.status}</span> · {g.created}</li>
+                      ))}
+                    </ul>
+                  )}
+                </div></div></div>
+                <div className="col-md-4"><div className="card card-lift"><div className="card-body">
+                  <h3 className="h6">Basket order — buy the set, see the total first</h3>
+                  <p className="small text-muted">Basket: {basket.join(", ")} — $1,000 each.</p>
+                  <p className="fw-bold">Total cost up front: ${(basket.reduce((a, s) => a + 1000, 0)).toLocaleString("en-CA")}</p>
+                  <button className="btn btn-outline-primary w-100" onClick={() => {
+                    let ok = true;
+                    basket.forEach((s) => { if (!paperBuy(s, 1000, "TFSA", true)) ok = false; });
+                    if (ok) pushToast(`Basket paper-bought: ${basket.join(", ")} — $1,000 each, TFSA. No live order placed.`);
+                    else pushToast("Basket stopped — not enough paper cash for the full basket.", "danger");
+                  }}>Paper-buy basket ($1,000 each)</button>
+                  <div className="mt-2">
+                    <label className="form-label">Basket symbols (comma-separated)</label>
+                    <input className="form-control" value={basket.join(", ")} onChange={(e) => setBasket(e.target.value.split(",").map((s) => s.trim().toUpperCase()).filter(Boolean))} />
+                  </div>
+                </div></div></div>
+              </div>
+
+              <h3 className="h6 mt-4">Open paper positions</h3>
+              {positions.length === 0 ? <p className="text-muted">No open paper positions yet — buy above, or use a one-tap paper buy from Today&apos;s Buy Signals.</p> : (
+                <div className="table-responsive"><table className="table table-striped table-hover align-middle">
+                  <thead><tr><th>Stock</th><th>Shares</th><th>Avg cost</th><th>Price</th><th>Value</th><th>P&amp;L</th><th>Account</th><th></th></tr></thead>
+                  <tbody>
+                    {positions.map((p) => {
+                      const v = p.shares * priceOf(p.symbol);
+                      const pnl = v - p.shares * p.avgCost;
+                      return (
+                        <tr key={`${p.symbol}-${p.account}`}>
+                          <td><strong>{p.symbol}</strong></td><td>{p.shares.toFixed(4)}</td><td>${p.avgCost.toFixed(2)}</td>
+                          <td>${priceOf(p.symbol).toFixed(2)}</td><td>${v.toFixed(2)}</td>
+                          <td className={pnl >= 0 ? "text-success" : "text-danger"}>{pnl >= 0 ? "+" : ""}${pnl.toFixed(2)}</td>
+                          <td>{p.account}</td>
+                          <td><button className="btn btn-sm btn-outline-danger" onClick={() => paperSell(p.symbol, p.account)}>Sell (paper)</button></td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table></div>
+              )}
+
+              <div className="card mt-3"><div className="card-body">
+                <h3 className="h6">Historical replay — practice on the past</h3>
+                <div className="row g-2 align-items-end">
+                  <div className="col-md-3"><label className="form-label">Stock</label>
+                    <select className="form-select" value={replaySymbol} onChange={(e) => { setReplaySymbol(e.target.value); setReplayIdx(0); }}>{BACKTEST_STOCKS.map((s) => <option key={s} value={s}>{s}</option>)}</select></div>
+                  <div className="col-md-6"><label className="form-label">Month {replayIdx + 1} of {replayBars.length} — {replayBar.date} · close ${replayBar.close.toFixed(2)}</label>
+                    <input type="range" className="form-range" min={0} max={replayBars.length - 1} value={replayIdx} onChange={(e) => setReplayIdx(parseInt(e.target.value, 10))} />
+                    <div className="progress" style={{ height: 6 }} role="progressbar" aria-valuenow={replayIdx + 1} aria-valuemin={1} aria-valuemax={replayBars.length}>
+                      <div className="progress-bar" style={{ width: `${((replayIdx + 1) / replayBars.length) * 100}%` }} />
+                    </div>
+                  </div>
+                  <div className="col-md-3"><button className="btn btn-outline-primary w-100" onClick={() => setReplayIdx((i) => Math.min(replayBars.length - 1, i + 1))}>Next month →</button></div>
+                </div>
+                <p className="small text-muted mb-0 mt-2">Replay walks the monthly bars Nov 2024 – Nov 2026 one month at a time, so you can practise the decision without seeing the future — the same no-look-ahead rule as the Time Machine.</p>
+              </div></div>
+              <Disclaimer />
+            </section>
+          )}
+
+          {view === "portfolio" && (
+            <section className="pt-3">
+              <div className="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <h2 className="h4 mb-0">Portfolio — TFSA / RRSP / Non-registered / IRA</h2>
+                <button className="btn btn-sm btn-outline-secondary no-print" onClick={() => window.print()}>Print report</button>
+              </div>
+              <p className="text-muted">CAD totals at the live FX rate {FX_CAD_PER_USD} CAD per USD. Your demo holdings are shown below; paper positions from the Paper Trading tab are included at the bottom. Click a column heading to sort.</p>
+              <div className="card mb-3"><div className="card-body">
+                <h3 className="h6">Allocation by account</h3>
+                <Donut slices={pfByAccount} />
+              </div></div>
+              <div className="row g-2 mb-3">
+                <div className="col-md-4">
+                  <select className="form-select" value={pfAccount} onChange={(e) => setPfAccount(e.target.value)} aria-label="Filter portfolio by account">
+                    <option value="all">All accounts</option><option>TFSA</option><option>RRSP</option><option>Non-registered</option><option>IRA</option>
+                  </select>
+                </div>
+                <div className="col-md-8 d-flex align-items-center"><span className="small text-muted">{pfSort.sorted.length} rows shown</span></div>
+              </div>
+              <div className="table-responsive">
+                <table className="table table-striped table-hover align-middle">
+                  <thead><tr><SortTh label="Stock" k="symbol" sort={pfSort} /><SortTh label="Shares" k="shares" sort={pfSort} /><th>Avg cost (USD)</th><th>Price (USD)</th><SortTh label="Value (USD)" k="value" sort={pfSort} /><th>Value (CAD)</th><SortTh label="Account" k="account" sort={pfSort} /></tr></thead>
+                  <tbody>
+                    {pfSort.sorted.map((r) => (
+                      <tr key={r.key}>
+                        <td><strong>{r.symbol}</strong> {r.paper && <span className="badge bg-info">paper</span>}</td>
+                        <td>{r.paper ? r.shares.toFixed(4) : r.shares}</td>
+                        <td>${r.avgCost.toFixed(2)}</td>
+                        <td>${r.price.toFixed(2)}</td>
+                        <td>${r.value.toLocaleString("en-CA", { maximumFractionDigits: 2 })}</td>
+                        <td>${(r.value * FX_CAD_PER_USD).toLocaleString("en-CA", { maximumFractionDigits: 2 })}</td>
+                        <td>{r.account}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <div className="card"><div className="card-body">
+                <h3 className="h6">Console-style report</h3>
+                <p className="small mb-1">Holdings value (USD): ${holdings.reduce((a, h) => a + h.shares * priceOf(h.symbol), 0).toLocaleString("en-CA", { maximumFractionDigits: 2 })} · (CAD): ${(holdings.reduce((a, h) => a + h.shares * priceOf(h.symbol), 0) * FX_CAD_PER_USD).toLocaleString("en-CA", { maximumFractionDigits: 2 })}</p>
+                <p className="small mb-1">Paper account value: ${accountValue.toLocaleString("en-CA", { maximumFractionDigits: 2 })} (cash ${cash.toLocaleString("en-CA", { maximumFractionDigits: 2 })} + positions ${portfolioValue.toLocaleString("en-CA", { maximumFractionDigits: 2 })})</p>
+                <p className="small mb-0">Tax shape (Canada): TFSA — tax-free growth; RRSP — tax-deferred; Non-registered — capital gains / dividends taxable. This is a tracker, not tax advice.</p>
+              </div></div>
+              <Disclaimer />
+            </section>
+          )}
+
+          {view === "calendar" && (
+            <section className="pt-3">
+              <h2 className="h4">Earnings &amp; Events Calendar</h2>
+              <p className="text-muted">Includes ANT lock-up unlocks, sized as % of float — a supply event, not just a date.</p>
+              <div className="card mb-3"><div className="card-body">
+                <h3 className="h6">Anthropic (ANT) lock-up unlocks — the live supply example</h3>
+                <p className="small text-muted">IPO $83; day-1 close $97.17. IPO was ~6% of fully diluted shares. The current float roughly doubles with the first four tranches (Dec–Feb), then rises ~70% more after the first earnings report.</p>
+                <ul className="mb-0 small">
+                  {ANT_UNLOCKS.map((u) => <li key={u.date}><strong>{u.date} — {u.shares}:</strong> {u.note}</li>)}
+                </ul>
+              </div></div>
+              <div className="row g-2 mb-3">
+                <div className="col-md-4">
+                  <select className="form-select" value={calKind} onChange={(e) => setCalKind(e.target.value)} aria-label="Filter events by type">
+                    <option value="all">All event types</option><option value="earnings">Earnings</option><option value="unlock">Unlock</option><option value="economic">Economic</option><option value="dividend">Dividend</option>
+                  </select>
+                </div>
+                <div className="col-md-4">
+                  <select className="form-select" value={calImpact} onChange={(e) => setCalImpact(e.target.value)} aria-label="Filter events by impact">
+                    <option value="all">All impacts</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option>
+                  </select>
+                </div>
+                <div className="col-md-4 d-flex align-items-center"><span className="small text-muted">{calSort.sorted.length} events shown</span></div>
+              </div>
+              <div className="table-responsive"><table className="table table-striped table-hover">
+                <thead><tr><SortTh label="Date" k="date" sort={calSort} /><SortTh label="Event" k="title" sort={calSort} /><SortTh label="Type" k="kind" sort={calSort} /><SortTh label="Impact" k="impact" sort={calSort} /><th>Detail</th></tr></thead>
+                <tbody>
+                  {calSort.sorted.map((e) => (
+                    <tr key={e.date + e.title}><td>{e.date}</td><td><strong>{e.title}</strong></td><td>{e.kind}</td>
+                      <td><span className={`badge bg-${e.impact === "high" ? "danger" : e.impact === "medium" ? "warning text-dark" : "secondary"}`}>{e.impact}</span></td>
+                      <td className="small">{e.detail}</td></tr>
+                  ))}
+                </tbody>
+              </table></div>
+              <Disclaimer />
+            </section>
+          )}
+
+          {view === "journal" && (
+            <section className="pt-3">
+              <div className="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <h2 className="h4 mb-0">Trade Journal — and what it changes</h2>
+                <div className="d-flex gap-2">
+                  <button className="btn btn-sm btn-outline-secondary no-print" onClick={() => window.print()}>Print journal</button>
+                  <button className="btn btn-sm btn-primary" onClick={() => { setJSymbol(""); setJAction(""); setJReason(""); setJOutcome(""); setJLesson(""); setModal("journal"); }}>Add entry</button>
+                </div>
+              </div>
+              <p className="text-muted">Journaled wins, losses and plan violations feed back into backtest parameters in the closed-loop learner. A journal that changes nothing is just a diary.</p>
+              <div className="row g-2 mb-3">
+                <div className="col-md-6"><input className="form-control" type="search" placeholder="Search journal by symbol, action or lesson…" value={jSearch} onChange={(e) => setJSearch(e.target.value)} aria-label="Search the journal" /></div>
+                <div className="col-md-6 d-flex align-items-center"><span className="small text-muted">{jSort.sorted.length} of {journal.length} entries shown</span></div>
+              </div>
+              <div className="table-responsive"><table className="table table-striped table-hover">
+                <thead><tr><SortTh label="Date" k="date" sort={jSort} /><SortTh label="Stock" k="symbol" sort={jSort} /><th>Action</th><th>Reason</th><th>Outcome</th><th>Lesson</th></tr></thead>
+                <tbody>
+                  {jSort.sorted.map((j) => (
+                    <tr key={j.id}><td>{j.date}</td><td><strong>{j.symbol}</strong></td><td>{j.action}</td><td className="small">{j.reason}</td><td>{j.outcome}</td><td className="small">{j.lesson}</td></tr>
+                  ))}
+                </tbody>
+              </table></div>
+              <Disclaimer />
+            </section>
+          )}
+
+          {view === "robo" && (
+            <section className="pt-3">
+              <h2 className="h4">InvestEasy Robo — adaptive mode</h2>
+              <p className="text-muted">Fidelity Go + Wealthsimple hybrid. Unlike questionnaire robos with a fixed target, this one tilts allocation on live signals — and says why in plain language. {mode === "personal" ? "Personal mode: tilts reflect your own portfolio signals." : "Shared mode: tilts use the impersonal universe only."}</p>
+              <div className="table-responsive"><table className="table table-striped table-hover align-middle">
+                <thead><tr><th>Sleeve</th><th>Base</th><th>Tilt now</th><th>Change</th><th>Why, in plain language</th></tr></thead>
+                <tbody>
+                  {robo.map((r) => (
+                    <tr key={r.sleeve}>
+                      <td><strong>{r.sleeve}</strong></td><td>{r.basePct}%</td><td><strong>{r.tiltPct}%</strong></td>
+                      <td className={r.tiltPct > r.basePct ? "text-success" : r.tiltPct < r.basePct ? "text-danger" : ""}>{r.tiltPct > r.basePct ? `+${r.tiltPct - r.basePct}pts` : r.tiltPct < r.basePct ? `${r.tiltPct - r.basePct}pts` : "—"}</td>
+                      <td className="small">{r.reason}</td>
                     </tr>
-                  );
-                })}
-                {positions.map((p) => {
-                  const v = p.shares * priceOf(p.symbol);
-                  return (
-                    <tr key={`paper-${p.symbol}-${p.account}`}>
-                      <td><strong>{p.symbol}</strong> <span className="badge bg-info">paper</span></td><td>{p.shares.toFixed(4)}</td><td>${p.avgCost.toFixed(2)}</td>
-                      <td>${priceOf(p.symbol).toFixed(2)}</td><td>${v.toLocaleString("en-CA", { maximumFractionDigits: 2 })}</td>
-                      <td>${(v * FX_CAD_PER_USD).toLocaleString("en-CA", { maximumFractionDigits: 2 })}</td><td>{p.account}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-          <div className="card"><div className="card-body">
-            <h3 className="h6">Console-style report</h3>
-            <p className="small mb-1">Holdings value (USD): ${holdings.reduce((a, h) => a + h.shares * priceOf(h.symbol), 0).toLocaleString("en-CA", { maximumFractionDigits: 2 })} · (CAD): ${(holdings.reduce((a, h) => a + h.shares * priceOf(h.symbol), 0) * FX_CAD_PER_USD).toLocaleString("en-CA", { maximumFractionDigits: 2 })}</p>
-            <p className="small mb-1">Paper account value: ${accountValue.toLocaleString("en-CA", { maximumFractionDigits: 2 })} (cash ${cash.toLocaleString("en-CA", { maximumFractionDigits: 2 })} + positions ${portfolioValue.toLocaleString("en-CA", { maximumFractionDigits: 2 })})</p>
-            <p className="small mb-0">Tax shape (Canada): TFSA — tax-free growth; RRSP — tax-deferred; Non-registered — capital gains / dividends taxable. This is a tracker, not tax advice.</p>
-          </div></div>
-          <Disclaimer />
-        </section>
-      )}
+                  ))}
+                </tbody>
+              </table></div>
+              <p className="small text-muted">Pricing shape (for the later freemium layer): free under $25,000 like Fidelity Go, ~0.15% net above that like Vanguard Digital Advisor. Free now — no billing in this build.</p>
+              <Disclaimer />
+            </section>
+          )}
 
-      {view === "calendar" && (
-        <section className="pt-3">
-          <h2 className="h4">Earnings &amp; Events Calendar</h2>
-          <p className="text-muted">Includes ANT lock-up unlocks, sized as % of float — a supply event, not just a date.</p>
-          <div className="card mb-3"><div className="card-body">
-            <h3 className="h6">Anthropic (ANT) lock-up unlocks — the live supply example</h3>
-            <p className="small text-muted">IPO $83; day-1 close $97.17. IPO was ~6% of fully diluted shares. The current float roughly doubles with the first four tranches (Dec–Feb), then rises ~70% more after the first earnings report.</p>
-            <ul className="mb-0 small">
-              {ANT_UNLOCKS.map((u) => <li key={u.date}><strong>{u.date} — {u.shares}:</strong> {u.note}</li>)}
-            </ul>
-          </div></div>
-          <div className="table-responsive"><table className="table table-striped">
-            <thead><tr><th>Date</th><th>Event</th><th>Type</th><th>Impact</th><th>Detail</th></tr></thead>
-            <tbody>
-              {CALENDAR_EVENTS.map((e) => (
-                <tr key={e.date + e.title}><td>{e.date}</td><td><strong>{e.title}</strong></td><td>{e.kind}</td>
-                  <td><span className={`badge bg-${e.impact === "high" ? "danger" : e.impact === "medium" ? "warning text-dark" : "secondary"}`}>{e.impact}</span></td>
-                  <td className="small">{e.detail}</td></tr>
-              ))}
-            </tbody>
-          </table></div>
-          <Disclaimer />
-        </section>
-      )}
+          {view === "learn" && (
+            <section className="pt-3">
+              <h2 className="h4">Learn Hub — plain-language lessons</h2>
+              <p className="text-muted">Varsity-style education, embedded beside the tool — not a separate course you never open.</p>
+              <div className="row g-3 mb-4">
+                {LEARN_LESSONS.map((l) => (
+                  <div className="col-md-6" key={l.title}><div className="card card-lift h-100"><div className="card-body"><h3 className="h6">{l.title}</h3><p className="small mb-0">{l.body}</p></div></div></div>
+                ))}
+              </div>
+              <h3 className="h5">Broker-fit guide — best of the best, by profile</h3>
+              <p className="text-muted small">No broker is connected. Products stay broker-free and paper-only until you pick one.</p>
+              <div className="table-responsive"><table className="table table-striped table-hover">
+                <thead><tr><th>Broker</th><th>Best for</th><th>What InvestEasy borrows</th></tr></thead>
+                <tbody>
+                  {BROKER_GUIDE.map((b) => (
+                    <tr key={b.broker}><td><strong>{b.broker}</strong></td><td>{b.bestFor}</td><td className="small">{b.note}</td></tr>
+                  ))}
+                </tbody>
+              </table></div>
+              <div className="card"><div className="card-body">
+                <h3 className="h6">No-code rule builder</h3>
+                <p className="small text-muted">Build a rule in words; it becomes a JSON config the supply &amp; demand module can run. Example: “Buy when price enters a demand zone after a break of structure, with R:R at least 2.5 and RSI below 70.”</p>
+                <button className="btn btn-primary" onClick={() => setModal("rule")}>Open rule builder</button>
+                {sdMsg && <p className="small mt-2 mb-0">{sdMsg}</p>}
+              </div></div>
+              <Disclaimer />
+            </section>
+          )}
 
-      {view === "journal" && (
-        <section className="pt-3">
-          <h2 className="h4">Trade Journal — and what it changes</h2>
-          <p className="text-muted">Journaled wins, losses and plan violations feed back into backtest parameters in the closed-loop learner. A journal that changes nothing is just a diary.</p>
-          <div className="table-responsive"><table className="table table-striped">
-            <thead><tr><th>Date</th><th>Stock</th><th>Action</th><th>Reason</th><th>Outcome</th><th>Lesson</th></tr></thead>
-            <tbody>
-              {journal.map((j) => (
-                <tr key={j.id}><td>{j.date}</td><td><strong>{j.symbol}</strong></td><td>{j.action}</td><td className="small">{j.reason}</td><td>{j.outcome}</td><td className="small">{j.lesson}</td></tr>
-              ))}
-            </tbody>
-          </table></div>
-          <div className="card"><div className="card-body">
-            <h3 className="h6">Add an entry</h3>
-            <div className="row g-2">
-              <div className="col-md-2"><input className="form-control" placeholder="Symbol" id="j-symbol" /></div>
-              <div className="col-md-3"><input className="form-control" placeholder="Action" id="j-action" /></div>
-              <div className="col-md-3"><input className="form-control" placeholder="Reason" id="j-reason" /></div>
-              <div className="col-md-2"><input className="form-control" placeholder="Outcome" id="j-outcome" /></div>
-              <div className="col-md-2"><button className="btn btn-primary w-100" onClick={() => {
-                const get = (id: string) => (document.getElementById(id) as HTMLInputElement)?.value.trim() ?? "";
-                const symbol = get("j-symbol").toUpperCase();
-                if (!symbol) return;
-                setJournal((prev) => [...prev, { id: `j-${Date.now()}`, date: new Date().toISOString().slice(0, 10), symbol, action: get("j-action") || "—", reason: get("j-reason") || "—", outcome: get("j-outcome") || "Open", lesson: "—" }]);
-              }}>Add entry</button></div>
-            </div>
-          </div></div>
-          <Disclaimer />
-        </section>
-      )}
+          <footer className="mt-4 pt-3 border-top small text-muted">
+            <p className="mb-1">InvestEasy v1.0 — free now; freemium layers later (tier flags in code, no billing in this build). Top 500 US+Canada universe · Supply &amp; demand (min R:R {MIN_RR_DEFAULT}) · Power-Chain linked triggers · Backtest + auto-tune · Paper trading ($100k virtual) · TFSA/RRSP tracking · ANT unlock calendar.</p>
+            <p className="mb-0">{DISCLAIMER}</p>
+          </footer>
+        </main>
+      </div>
 
-      {view === "robo" && (
-        <section className="pt-3">
-          <h2 className="h4">InvestEasy Robo — adaptive mode</h2>
-          <p className="text-muted">Fidelity Go + Wealthsimple hybrid. Unlike questionnaire robos with a fixed target, this one tilts allocation on live signals — and says why in plain language. {mode === "personal" ? "Personal mode: tilts reflect your own portfolio signals." : "Shared mode: tilts use the impersonal universe only."}</p>
-          <div className="table-responsive"><table className="table table-striped align-middle">
-            <thead><tr><th>Sleeve</th><th>Base</th><th>Tilt now</th><th>Change</th><th>Why, in plain language</th></tr></thead>
-            <tbody>
-              {robo.map((r) => (
-                <tr key={r.sleeve}>
-                  <td><strong>{r.sleeve}</strong></td><td>{r.basePct}%</td><td><strong>{r.tiltPct}%</strong></td>
-                  <td className={r.tiltPct > r.basePct ? "text-success" : r.tiltPct < r.basePct ? "text-danger" : ""}>{r.tiltPct > r.basePct ? `+${r.tiltPct - r.basePct}pts` : r.tiltPct < r.basePct ? `${r.tiltPct - r.basePct}pts` : "—"}</td>
-                  <td className="small">{r.reason}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table></div>
-          <p className="small text-muted">Pricing shape (for the later freemium layer): free under $25,000 like Fidelity Go, ~0.15% net above that like Vanguard Digital Advisor. Free now — no billing in this build.</p>
-          <Disclaimer />
-        </section>
-      )}
+      <Toasts toasts={toasts} />
 
-      {view === "learn" && (
-        <section className="pt-3">
-          <h2 className="h4">Learn Hub — plain-language lessons</h2>
-          <p className="text-muted">Varsity-style education, embedded beside the tool — not a separate course you never open.</p>
-          <div className="row g-3 mb-4">
-            {LEARN_LESSONS.map((l) => (
-              <div className="col-md-6" key={l.title}><div className="card h-100"><div className="card-body"><h3 className="h6">{l.title}</h3><p className="small mb-0">{l.body}</p></div></div></div>
-            ))}
-          </div>
-          <h3 className="h5">Broker-fit guide — best of the best, by profile</h3>
-          <p className="text-muted small">No broker is connected. Products stay broker-free and paper-only until you pick one.</p>
-          <div className="table-responsive"><table className="table table-striped">
-            <thead><tr><th>Broker</th><th>Best for</th><th>What InvestEasy borrows</th></tr></thead>
-            <tbody>
-              {BROKER_GUIDE.map((b) => (
-                <tr key={b.broker}><td><strong>{b.broker}</strong></td><td>{b.bestFor}</td><td className="small">{b.note}</td></tr>
-              ))}
-            </tbody>
-          </table></div>
-          <div className="card"><div className="card-body">
-            <h3 className="h6">No-code rule builder</h3>
-            <p className="small text-muted">Build a rule in words; it becomes a JSON config the supply &amp; demand module can run. Example: “Buy when price enters a demand zone after a break of structure, with R:R at least 2.5 and RSI below 70.”</p>
-            <div className="row g-2">
-              <div className="col-md-3"><select className="form-select" id="rb-when"><option>Price enters a demand zone</option><option>Price breaks above a swing high (BOS)</option><option>RSI drops below 30</option><option>AI leader confirms, then follower confirms</option></select></div>
-              <div className="col-md-3"><select className="form-select" id="rb-and"><option>and R:R ≥ 2.5</option><option>and RSI &lt; 70</option><option>and regime is risk-on</option><option>and no ANT unlock within 14 days</option></select></div>
-              <div className="col-md-3"><select className="form-select" id="rb-then"><option>then paper-buy $1,000</option><option>then arm a GTT trigger</option><option>then alert only</option></select></div>
-              <div className="col-md-3"><button className="btn btn-primary w-100" onClick={() => {
-                const get = (id: string) => (document.getElementById(id) as HTMLSelectElement)?.value ?? "";
-                setSdMsg(`Rule saved: ${get("rb-when")} ${get("rb-and")}, ${get("rb-then")}. It runs against the bundled sample in the Signals tab.`);
-              }}>Save rule</button></div>
-            </div>
-            {sdMsg && <p className="small mt-2 mb-0">{sdMsg}</p>}
-          </div></div>
-          <Disclaimer />
-        </section>
-      )}
+      <Modal open={modal === "buy"} title="Paper buy ticket" onClose={() => setModal(null)} footer={
+        <>
+          <button className="btn btn-outline-secondary" onClick={() => setModal(null)}>Cancel</button>
+          <button className="btn btn-success" onClick={() => {
+            const amt = parseFloat(buyAmount) || 0;
+            if (amt <= 0) { setBuyErr("Enter an amount greater than $0."); return; }
+            if (amt > cash) { setBuyErr(`Not enough paper cash — $${amt.toFixed(2)} requested, $${cash.toFixed(2)} available.`); return; }
+            if (paperBuy(buySymbol, amt, buyAccount)) { setBuyErr(""); setModal(null); }
+          }}>Confirm paper buy</button>
+        </>
+      }>
+        <p className="small text-muted">Paper only — no broker is connected and no live order is ever placed.</p>
+        <label className="form-label">Stock</label>
+        <select className="form-select mb-2" value={buySymbol} onChange={(e) => setBuySymbol(e.target.value)}>
+          {stocks.slice(0, 60).map((s) => <option key={s.symbol} value={s.symbol}>{s.symbol} — ${s.price.toFixed(2)}</option>)}
+        </select>
+        <label className="form-label">Amount (USD)</label>
+        <input className={`form-control mb-2 ${buyErr ? "is-invalid" : ""}`} value={buyAmount} onChange={(e) => { setBuyAmount(e.target.value); setBuyErr(""); }} inputMode="decimal" aria-label="Buy amount in USD" />
+        <label className="form-label">Account</label>
+        <select className="form-select mb-2" value={buyAccount} onChange={(e) => setBuyAccount(e.target.value as Position["account"])}><option>TFSA</option><option>RRSP</option><option>Non-registered</option><option>IRA</option></select>
+        <p className="small text-muted mb-0">Cash available: ${cash.toFixed(2)} · Price: ${priceOf(buySymbol).toFixed(2)} · Shares: {((parseFloat(buyAmount) || 0) / (priceOf(buySymbol) || 1)).toFixed(4)}</p>
+        {buyErr && <div className="invalid-feedback d-block">{buyErr}</div>}
+      </Modal>
 
-      <footer className="mt-4 pt-3 border-top small text-muted">
-        <p className="mb-1">InvestEasy v1.0 — free now; freemium layers later (tier flags in code, no billing in this build). Top 500 US+Canada universe · Supply &amp; demand (min R:R {MIN_RR_DEFAULT}) · Power-Chain linked triggers · Backtest + auto-tune · Paper trading ($100k virtual) · TFSA/RRSP tracking · ANT unlock calendar.</p>
-        <p className="mb-0">{DISCLAIMER}</p>
-      </footer>
-    </main>
+      <Modal open={modal === "gtt"} title="New GTT standing trigger" onClose={() => setModal(null)} footer={
+        <>
+          <button className="btn btn-outline-secondary" onClick={() => setModal(null)}>Cancel</button>
+          <button className="btn btn-primary" onClick={addGtt}>Set standing trigger</button>
+        </>
+      }>
+        <p className="small text-muted">A standing order (up to 1 year, OCO): fires at the trigger price, then exits at target or stop — whichever comes first. Paper only.</p>
+        <label className="form-label">Stock</label>
+        <select className="form-select mb-2" value={gttSymbol} onChange={(e) => setGttSymbol(e.target.value)}>
+          {stocks.slice(0, 60).map((s) => <option key={s.symbol} value={s.symbol}>{s.symbol} — ${s.price.toFixed(2)}</option>)}
+        </select>
+        <div className="row g-2">
+          <div className="col-4"><label className="form-label">Trigger $</label><input className="form-control" value={gttTrigger} onChange={(e) => { setGttTrigger(e.target.value); setGttErr(""); }} inputMode="decimal" /></div>
+          <div className="col-4"><label className="form-label">Target $</label><input className="form-control" value={gttTarget} onChange={(e) => { setGttTarget(e.target.value); setGttErr(""); }} inputMode="decimal" /></div>
+          <div className="col-4"><label className="form-label">Stop $</label><input className="form-control" value={gttStop} onChange={(e) => { setGttStop(e.target.value); setGttErr(""); }} inputMode="decimal" /></div>
+        </div>
+        {gttErr && <div className="invalid-feedback d-block mt-2">{gttErr}</div>}
+      </Modal>
+
+      <Modal open={modal === "rule"} title="No-code rule builder" onClose={() => setModal(null)} footer={
+        <>
+          <button className="btn btn-outline-secondary" onClick={() => setModal(null)}>Cancel</button>
+          <button className="btn btn-primary" onClick={() => {
+            const msg = `Rule saved: ${rbWhen} ${rbAnd}, ${rbThen}. It runs against the bundled sample in the Signals tab.`;
+            setSdMsg(msg);
+            pushToast("Rule saved.");
+            setModal(null);
+          }}>Save rule</button>
+        </>
+      }>
+        <p className="small text-muted">Build a rule in words; it becomes a JSON config the supply &amp; demand module can run.</p>
+        <label className="form-label">When</label>
+        <select className="form-select mb-2" value={rbWhen} onChange={(e) => setRbWhen(e.target.value)}>
+          <option>Price enters a demand zone</option><option>Price breaks above a swing high (BOS)</option><option>RSI drops below 30</option><option>AI leader confirms, then follower confirms</option>
+        </select>
+        <label className="form-label">And</label>
+        <select className="form-select mb-2" value={rbAnd} onChange={(e) => setRbAnd(e.target.value)}>
+          <option>and R:R ≥ 2.5</option><option>and RSI &lt; 70</option><option>and regime is risk-on</option><option>and no ANT unlock within 14 days</option>
+        </select>
+        <label className="form-label">Then</label>
+        <select className="form-select" value={rbThen} onChange={(e) => setRbThen(e.target.value)}>
+          <option>then paper-buy $1,000</option><option>then arm a GTT trigger</option><option>then alert only</option>
+        </select>
+      </Modal>
+
+      <Modal open={modal === "journal"} title="Add a journal entry" onClose={() => setModal(null)} footer={
+        <>
+          <button className="btn btn-outline-secondary" onClick={() => setModal(null)}>Cancel</button>
+          <button className="btn btn-primary" onClick={() => {
+            const symbol = jSymbol.trim().toUpperCase();
+            if (!symbol) { pushToast("Enter a symbol for the journal entry.", "danger"); return; }
+            setJournal((prev) => [...prev, { id: `j-${Date.now()}`, date: new Date().toISOString().slice(0, 10), symbol, action: jAction.trim() || "—", reason: jReason.trim() || "—", outcome: jOutcome.trim() || "Open", lesson: jLesson.trim() || "—" }]);
+            pushToast(`Journal entry added for ${symbol}.`);
+            setModal(null);
+          }}>Add entry</button>
+        </>
+      }>
+        <div className="row g-2">
+          <div className="col-md-6"><label className="form-label">Symbol</label><input className="form-control" value={jSymbol} onChange={(e) => setJSymbol(e.target.value)} placeholder="NVDA" /></div>
+          <div className="col-md-6"><label className="form-label">Outcome</label><input className="form-control" value={jOutcome} onChange={(e) => setJOutcome(e.target.value)} placeholder="Open" /></div>
+          <div className="col-12"><label className="form-label">Action</label><input className="form-control" value={jAction} onChange={(e) => setJAction(e.target.value)} placeholder="Paper buy — demand zone" /></div>
+          <div className="col-12"><label className="form-label">Reason</label><input className="form-control" value={jReason} onChange={(e) => setJReason(e.target.value)} placeholder="Why you took the trade" /></div>
+          <div className="col-12"><label className="form-label">Lesson</label><input className="form-control" value={jLesson} onChange={(e) => setJLesson(e.target.value)} placeholder="What it taught you" /></div>
+        </div>
+      </Modal>
+    </div>
   );
 }
