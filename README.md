@@ -1,0 +1,38 @@
+# InvestEasy — Stock Analysis (Paper Trading)
+
+Free personal stock-analysis tool for US + Canadian stocks. A facilitator tool — signals with their rule basis shown, never advice. Paper-only: no broker is connected and no live order is ever placed.
+
+## What it does
+
+- **Top 500 US+Canada ranked** — composite score (momentum 30%, value 20%, quality 20%, supply/demand setup 30%), Top 20 Buy home view
+- **Today's Buy Signals** — score ≥ 45 with a live long supply/demand setup, entry/stop/target/R:R, linkage state, regime, plain-language reason, "as of" date/time
+- **Supply & Demand module** — BOS-validated swings, pre-impulse-candle zones, min R:R 2.5 default, JSON config import/export (`PriceAction_SupplyDemand_v1`)
+- **AI↔energy linkage + Power-Chain Linked Triggers** — leader confirms → arm follower → follower confirms or chain cancels with reason
+- **Backtesting + auto-tune** — 2-year backtest per stock (monthly bars Nov 2024–Nov 2026), peak/valley scorecards, walk-forward split, time-machine test (no look-ahead), closed-loop learning with overfitting rollback, strategy-health panel
+- **Loss-limit verification** — 1% risk per trade; worst case in the verification table is a META short at −$242.88 = 0.24% of the $100k paper account. Mean Reversion honestly fails at −0.58R. The 12% per-trade stop caps a single trade, not the portfolio (Growth Momentum backtest drew down −26.87% via re-entries — shown in the Stress view)
+- **Paper trading** — virtual $100k, fractional shares, historical replay, GTT-style standing triggers (up to 1 year, OCO target+stop), basket orders with total cost up front
+- **Portfolio tracking** — TFSA/RRSP/non-registered/IRA, CAD totals at live FX
+- **Calendar** — earnings/events including ANT lock-up unlocks (Dec 15, 2026: 303M; Jan 5, 2027: 303M; Jan 19, 2027: 353M; Feb 26, 2027: 353M — 4th-tranche date conflicts with Feb 2 in some sources)
+- **Trade journal, market regime indicator, Learn hub, broker-fit guide, no-code rule builder, Console-style reports**
+- **InvestEasy robo mode** — Fidelity Go + Wealthsimple hybrid; allocation tilts on live signals with plain-language reasons
+- **Personal/Shared mode toggle** — Personal (default) may tailor to holdings/watchlist; Shared is strictly impersonal
+
+## Data honesty
+
+Bundled sample data as of **Nov 25, 2026** — not live quotes. Daily bars cover only ~62 trading days (~3 months) because the free quote source serves that much; the 2-year validation runs on monthly bars Nov 2024–Nov 2026. A deeper daily data source is still needed for a true 2-year daily test. Connect a live quote source before using any figure to place a real order (this app never places one).
+
+## Run it
+
+```bash
+npm install
+npm run dev      # http://localhost:3000
+npm run build    # production build
+```
+
+## Deploy (Vercel)
+
+Push to GitHub, then in Vercel: **Add New → Project → Import** `Rtumma756/investeasy`. Framework preset: Next.js. No environment variables needed — no API keys, no paid APIs, no secrets. Every deploy gets a preview URL; production is the `main` branch.
+
+## Stack
+
+Next.js 16 + React 19 + TypeScript (strict) + Bootstrap 5.3. All client-side with bundled data. No backend, no database.

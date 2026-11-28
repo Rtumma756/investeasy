@@ -1,0 +1,17 @@
+import type { Metadata } from "next";
+import "bootstrap/dist/css/bootstrap.min.css";
+import "./globals.css";
+
+export const metadata: Metadata = {
+  title: "InvestEasy — Stock Analysis (Paper Trading)",
+  description:
+    "Free personal stock-analysis tool for US + Canadian stocks. Top 500 ranking, supply & demand, Power-Chain linked triggers, backtesting, paper trading. A facilitator tool — signals only, never advice, paper-only.",
+};
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="en">
+      <body>{children}</body>
+    </html>
+  );
+}
