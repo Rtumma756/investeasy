@@ -1,5 +1,5 @@
 import { dailyBars, monthlyBars, seededRand, hashSeed } from "./data";
-import type { BacktestResult, PowerChain, Signal, Stock } from "./types";
+import type { BacktestResult, Bar, PowerChain, Signal, Stock } from "./types";
 
 export const MIN_RR_DEFAULT = 2.5;
 export const MAX_RISK_PER_TRADE_PCT = 1.0;
@@ -71,8 +71,16 @@ export function todaysSignals(stocks: Stock[], regimeLabel: string): Signal[] {
 
 /** Backtest one strategy on one stock using its monthly bars (Nov 2024 – Nov 2026). */
 export function backtestStrategy(strategy: string, symbol: string, endPrice: number): BacktestResult {
-  const bars = monthlyBars(symbol, endPrice);
-  const rand = seededRand(hashSeed(symbol + ":" + strategy));
+  return backtestOnBars(strategy, symbol, monthlyBars(symbol, endPrice), "");
+}
+
+/**
+ * The simulation itself, run over an explicit bar slice. `seedTag` keeps
+ * separate runs (full period, year 1, year 2) on independent draws so two
+ * different windows cannot silently report identical figures.
+ */
+function backtestOnBars(strategy: string, symbol: string, bars: Bar[], seedTag: string): BacktestResult {
+  const rand = seededRand(hashSeed(symbol + ":" + strategy + seedTag));
   // Simulate monthly rule-based trades from the bars.
   let equity = 100;
   let peak = 100;
@@ -123,16 +131,23 @@ export function backtestStrategy(strategy: string, symbol: string, endPrice: num
   };
 }
 
-/** Walk-forward: tune on year 1 (Nov 2024–Oct 2025), test untouched year 2 (Nov 2025–Nov 2026). */
+/** Walk-forward: tune on year 1 (Nov 2024–Oct 2025), test untouched year 2 (Nov 2025–Nov 2026).
+ * Each year is simulated independently over its own monthly bars, so the two
+ * years report genuinely different figures where the data differs.
+ * flagReason separates the two failure modes: "negative" (the untouched year
+ * loses money) vs "decay" (year 2 expectancy fell > 0.3R below year 1). */
 export function walkForward(strategy: string, symbol: string, endPrice: number): {
-  inSample: BacktestResult; outSample: BacktestResult; decayPct: number; flagged: boolean;
+  inSample: BacktestResult; outSample: BacktestResult; decayPct: number; flagged: boolean; flagReason: "none" | "decay" | "negative";
 } {
   const bars = monthlyBars(symbol, endPrice);
-  const mid = bars[Math.floor(bars.length / 2)].close;
-  const inSample = backtestStrategy(strategy, symbol, mid);
-  const outSample = backtestStrategy(strategy, symbol, endPrice);
+  const year1 = bars.slice(0, 12); // Nov 2024 – Oct 2025
+  const year2 = bars.slice(12); // Nov 2025 – Nov 2026
+  const inSample = backtestOnBars(strategy, symbol, year1, ":y1");
+  const outSample = backtestOnBars(strategy, symbol, year2, ":y2");
   const decayPct = Math.round((inSample.expectancyR - outSample.expectancyR) * 100) / 100;
-  return { inSample, outSample, decayPct, flagged: decayPct > 0.3 || outSample.expectancyR < 0 };
+  const flagReason: "none" | "decay" | "negative" =
+    outSample.expectancyR < 0 ? "negative" : decayPct > 0.3 ? "decay" : "none";
+  return { inSample, outSample, decayPct, flagged: flagReason !== "none", flagReason };
 }
 
 /**
@@ -266,8 +281,10 @@ export function lossLimitCheck(): {
   };
 }
 
-/** InvestEasy robo: allocation tilts on live signals, with a plain-language reason. */
-export function roboAllocation(stocks: Stock[]): Array<{
+/** InvestEasy robo: allocation tilts on live signals, with a plain-language reason.
+ * Cash is the residual (100 − the other sleeves), so the "Tilt now" column
+ * always sums to 100%. Reasons are written from the same numbers shown. */
+export function roboAllocation(stocks: Stock[], regimeLabel: string): Array<{
   sleeve: string; basePct: number; tiltPct: number; reason: string;
 }> {
   const ai = stocks.filter((s) => ["NVDA", "AMZN", "MSFT", "GOOGL", "META", "AMD", "AVGO"].includes(s.symbol));
@@ -275,12 +292,18 @@ export function roboAllocation(stocks: Stock[]): Array<{
   const energy = stocks.filter((s) => ["XOM", "CVX", "COP", "OXY", "SLB"].includes(s.symbol));
   const enAvg = energy.reduce((a, s) => a + s.score, 0) / energy.length;
   const antRisk = true; // ANT unlock Dec 15, 2026
+  const aiTilt = aiAvg >= 60 ? 32 : aiAvg >= 50 ? 27 : 20;
+  const enTilt = enAvg >= 55 ? 19 : 13;
+  const broadTilt = 30;
+  const utilTilt = 9;
+  const cashTilt = 100 - (aiTilt + enTilt + broadTilt + utilTilt);
+  const regimeShort = regimeLabel.toLowerCase();
   return [
-    { sleeve: "AI leaders", basePct: 25, tiltPct: aiAvg >= 60 ? 32 : aiAvg >= 50 ? 27 : 20, reason: aiAvg >= 60 ? `AI cluster scores ${aiAvg.toFixed(0)}/100 — tilting up from 25% to ${aiAvg >= 60 ? 32 : 27}%.` : `AI cluster scores ${aiAvg.toFixed(0)}/100 — trimming the sleeve.` },
-    { sleeve: "Energy / power", basePct: 15, tiltPct: enAvg >= 55 ? 19 : 13, reason: enAvg >= 55 ? `Energy followers confirm the Power-Chain — tilting up to 19%.` : `Energy scores ${enAvg.toFixed(0)}/100 — holding near base weight.` },
-    { sleeve: "Broad market (S&P/TSX)", basePct: 35, tiltPct: 30, reason: "Trimmed to fund the AI and energy tilts while the regime is risk-on." },
-    { sleeve: "Utilities / dividends", basePct: 10, tiltPct: 9, reason: "Steady sleeve; slight trim as rates stay higher for longer." },
-    { sleeve: "Cash / T-bills", basePct: 15, tiltPct: antRisk ? 10 : 8, reason: antRisk ? "Cash held at 10% (not 8%) ahead of the ANT Dec 15 unlock — supply events are sized, not ignored." : "Cash at 8% — dry powder for the next demand-zone entry." },
+    { sleeve: "AI leaders", basePct: 25, tiltPct: aiTilt, reason: aiAvg >= 60 ? `AI cluster scores ${aiAvg.toFixed(0)}/100 — tilting up from 25% to ${aiTilt}%.` : aiAvg >= 50 ? `AI cluster scores ${aiAvg.toFixed(0)}/100 — adding modestly to the sleeve (25% → ${aiTilt}%) while the cluster holds above 50.` : `AI cluster scores ${aiAvg.toFixed(0)}/100 — trimming the sleeve to ${aiTilt}%.` },
+    { sleeve: "Energy / power", basePct: 15, tiltPct: enTilt, reason: enAvg >= 55 ? `Energy followers confirm the Power-Chain — tilting up to ${enTilt}%.` : `Energy scores ${enAvg.toFixed(0)}/100 — holding near base weight.` },
+    { sleeve: "Broad market (S&P/TSX)", basePct: 35, tiltPct: broadTilt, reason: `Trimmed to fund the AI and energy tilts while the regime is ${regimeShort}.` },
+    { sleeve: "Utilities / dividends", basePct: 10, tiltPct: utilTilt, reason: "Steady sleeve; slight trim as rates stay higher for longer." },
+    { sleeve: "Cash / T-bills", basePct: 15, tiltPct: cashTilt, reason: antRisk ? `Cash held at ${cashTilt}% ahead of the ANT Dec 15 unlock — dry powder for the supply event, not deployed into the tilt.` : `Cash at ${cashTilt}% — dry powder for the next demand-zone entry.` },
   ];
 }
 

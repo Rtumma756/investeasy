@@ -9,7 +9,7 @@ import {
   MIN_RR_DEFAULT, backtestStrategy, closedLoop, computeRegime, dailyStress,
   lossLimitCheck, powerChains, roboAllocation, timeMachine, todaysSignals, walkForward,
 } from "../lib/engine";
-import type { GttOrder, JournalEntry, Mode, Position, Stock } from "../lib/types";
+import type { GttOrder, JournalEntry, Mode, Position, PowerChain, Stock } from "../lib/types";
 
 const DISCLAIMER =
   "InvestEasy is a facilitator tool, not advice. Signals show their rule basis; nothing here is a recommendation to buy or sell. Paper trading only — no broker is connected and no live order is ever placed. Past paper results do not guarantee future returns.";
@@ -245,11 +245,12 @@ function VerdictBar({ pass, watch, fail }: { pass: number; watch: number; fail: 
 }
 
 type View =
-  | "top20" | "signals" | "supply" | "chain" | "backtest"
+  | "top20" | "top500" | "signals" | "supply" | "chain" | "backtest"
   | "paper" | "portfolio" | "calendar" | "journal" | "robo" | "learn";
 
 const NAV: Array<{ id: View; label: string }> = [
   { id: "top20", label: "Top 20 Buy" },
+  { id: "top500", label: "Top 500 Ranking" },
   { id: "signals", label: "Today's Buy Signals" },
   { id: "supply", label: "Supply & Demand" },
   { id: "chain", label: "Linkage & Power-Chain" },
@@ -310,10 +311,15 @@ export default function Home() {
   const [replayIdx, setReplayIdx] = useState(0);
   const [replaySymbol, setReplaySymbol] = useState("NVDA");
   const [chainSim, setChainSim] = useState<Record<string, string>>({});
+  // Simulated chain state: the simulation rewrites the chain's badge + steps,
+  // not just the note. Resetting clears it back to the live chain.
+  const [chainSimState, setChainSimState] = useState<Record<string, { status: PowerChain["status"]; steps: PowerChain["steps"] }>>({});
   const [recomputedAt, setRecomputedAt] = useState<string>("");
   // Search / filter state
   const [topSearch, setTopSearch] = useState("");
   const [topZone, setTopZone] = useState("all");
+  const [top500Search, setTop500Search] = useState("");
+  const [top500Page, setTop500Page] = useState(0);
   const [sigSearch, setSigSearch] = useState("");
   const [sdSearch, setSdSearch] = useState("");
   const [calKind, setCalKind] = useState("all");
@@ -337,7 +343,7 @@ export default function Home() {
   const signals = useMemo(() => todaysSignals(stocks, regime.label), [stocks, regime.label]);
   const chains = useMemo(() => powerChains(), []);
   const lossCheck = useMemo(() => lossLimitCheck(), []);
-  const robo = useMemo(() => roboAllocation(stocks), [stocks]);
+  const robo = useMemo(() => roboAllocation(stocks, regime.label), [stocks, regime.label]);
   const priceOf = (s: string) => stocks.find((x) => x.symbol === s)?.price ?? 0;
   const uptrendPct = useMemo(() => Math.round((stocks.filter((s) => s.trend === "up").length / stocks.length) * 100), [stocks]);
 
@@ -452,6 +458,28 @@ export default function Home() {
     const matchesZone = topZone === "all" || s.zone === topZone;
     return matchesQ && matchesZone;
   });
+  // Full Top 500 ranking: the same ranked universe, searchable + paginated (50/page).
+  const filteredTop500 = stocks.filter((s) => {
+    const q = top500Search.trim().toLowerCase();
+    return !q || s.symbol.toLowerCase().includes(q) || s.name.toLowerCase().includes(q) || s.sector.toLowerCase().includes(q);
+  });
+  const top500Sort = useSortable(filteredTop500, "score", -1, {
+    rank: (s) => stocks.indexOf(s) + 1,
+    symbol: (s) => s.symbol,
+    price: (s) => s.price,
+    score: (s) => s.score,
+    rsi: (s) => s.rsi,
+    trend: (s) => s.trend,
+  });
+  const TOP500_PAGE_SIZE = 50;
+  const top500PageCount = Math.max(1, Math.ceil(top500Sort.sorted.length / TOP500_PAGE_SIZE));
+  const top500PageSafe = Math.min(top500Page, top500PageCount - 1);
+  const top500PageRows = top500Sort.sorted.slice(top500PageSafe * TOP500_PAGE_SIZE, top500PageSafe * TOP500_PAGE_SIZE + TOP500_PAGE_SIZE);
+  // Chains as displayed: a running simulation overrides badge + steps until reset.
+  const displayChains = chains.map((c) => {
+    const sim = chainSimState[c.id];
+    return sim ? { ...c, status: sim.status, steps: sim.steps } : c;
+  });
   const topSort = useSortable(filteredTop, "score", -1, {
     rank: (s) => top20.indexOf(s) + 1,
     symbol: (s) => s.symbol,
@@ -506,6 +534,9 @@ export default function Home() {
     value: pfRows.filter((r) => r.account === a).reduce((sum, r) => sum + r.value, 0),
     color: ["#2563eb", "#16a34a", "#d97706", "#7c3aed"][i],
   }));
+  // Console report uses the same holdings set as the table (demo + paper,
+  // honouring the account filter) so the two totals always agree.
+  const pfConsoleTotalUsd = pfRows.reduce((sum, r) => sum + r.value, 0);
   const jRows = journal.filter((j) => {
     const q = jSearch.trim().toLowerCase();
     return !q || j.symbol.toLowerCase().includes(q) || j.action.toLowerCase().includes(q) || j.lesson.toLowerCase().includes(q);
@@ -516,7 +547,7 @@ export default function Home() {
   });
   const calRows = CALENDAR_EVENTS.filter((e) => (calKind === "all" || e.kind === calKind) && (calImpact === "all" || e.impact === calImpact));
   const calSort = useSortable(calRows, "date", 1, {
-    date: (e) => e.date,
+    date: (e) => Date.parse(e.date), // chronological, not alphabetical on the display string
     title: (e) => e.title,
     kind: (e) => e.kind,
     impact: (e) => e.impact,
@@ -645,6 +676,55 @@ export default function Home() {
                   </table>
                 </div>
               )}
+              <button className="btn btn-outline-primary mt-3" onClick={() => setView("top500")}>View the full Top 500 ranking →</button>
+              <p className="small text-muted mt-2 mb-0">The Top 20 above is the head of the ranking. The full 500-row universe — searchable and sortable — lives in Top 500 Ranking.</p>
+              <Disclaimer />
+            </section>
+          )}
+
+          {view === "top500" && (
+            <section className="pt-3">
+              <h2 className="h4">Top 500 Ranking — the full universe</h2>
+              <p className="text-muted">All 500 US + Canada stocks, ranked by the same composite score as the Top 20 (momentum 30% + value 20% + quality 20% + supply/demand setup 30%). Search finds any symbol — try AAPL. Click a column heading to sort; 50 rows per page.</p>
+              <div className="row g-2 mb-3">
+                <div className="col-md-6"><input className="form-control" type="search" placeholder="Search symbol, name or sector…" value={top500Search} onChange={(e) => { setTop500Search(e.target.value); setTop500Page(0); }} aria-label="Search the Top 500" /></div>
+                <div className="col-md-6 d-flex align-items-center"><span className="small text-muted">{top500Sort.sorted.length} of 500 shown · Page {top500PageSafe + 1} of {top500PageCount}</span></div>
+              </div>
+              {top500Sort.sorted.length === 0 ? (
+                <div className="alert alert-secondary">No stocks match that search. Clear the search to see the full 500 again.</div>
+              ) : (
+                <>
+                  <div className="table-responsive">
+                    <table className="table table-striped table-hover align-middle">
+                      <thead><tr><SortTh label="#" k="rank" sort={top500Sort} /><SortTh label="Stock" k="symbol" sort={top500Sort} /><SortTh label="Price" k="price" sort={top500Sort} /><SortTh label="Score" k="score" sort={top500Sort} /><th>Zone</th><SortTh label="RSI" k="rsi" sort={top500Sort} /><SortTh label="Trend" k="trend" sort={top500Sort} /><th>2-yr monthly</th><th></th></tr></thead>
+                      <tbody>
+                        {top500PageRows.map((s) => (
+                          <tr key={s.symbol}>
+                            <td>{stocks.indexOf(s) + 1}</td>
+                            <td><strong>{s.symbol}</strong> <span className="text-muted small">{s.name}</span><br /><span className="badge bg-light text-dark">{s.sector} · {s.country}</span></td>
+                            <td>${s.price.toFixed(2)}<br /><span className={s.price >= s.prevClose ? "text-success small" : "text-danger small"}>{s.price >= s.prevClose ? "▲" : "▼"} vs prev close</span></td>
+                            <td style={{ minWidth: 130 }}><strong>{s.score}</strong><ScoreBar v={s.score} /><span className="small text-muted">M{s.momentum} · V{s.value} · Q{s.quality} · S&amp;D{s.sdSetup}</span></td>
+                            <td><ZoneBadge zone={s.zone} /><br /><span className="small text-muted">D ${s.demandLow}–${s.demandHigh}</span></td>
+                            <td>{s.rsi}</td>
+                            <td>{s.trend === "up" ? "▲ Up" : s.trend === "down" ? "▼ Down" : "— Flat"}</td>
+                            <td><Spark symbol={s.symbol} price={s.price} /></td>
+                            <td>
+                              {mode === "personal" && heldSymbols.has(s.symbol) && <span className="badge bg-warning text-dark me-1">★ You hold this</span>}
+                              {mode === "personal" && watchlist.includes(s.symbol) && <span className="badge bg-info me-1">☆ Watchlist</span>}
+                              <button className="btn btn-sm btn-outline-primary" onClick={() => toggleWatch(s.symbol)}>{watchlist.includes(s.symbol) ? "Unwatch" : "Watch"}</button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <nav className="d-flex gap-2 align-items-center flex-wrap" aria-label="Top 500 pages">
+                    <button className="btn btn-sm btn-outline-secondary" disabled={top500PageSafe === 0} onClick={() => setTop500Page(top500PageSafe - 1)}>← Prev</button>
+                    <span className="small text-muted">Page {top500PageSafe + 1} of {top500PageCount} ({top500Sort.sorted.length} stocks)</span>
+                    <button className="btn btn-sm btn-outline-secondary" disabled={top500PageSafe >= top500PageCount - 1} onClick={() => setTop500Page(top500PageSafe + 1)}>Next →</button>
+                  </nav>
+                </>
+              )}
               <Disclaimer />
             </section>
           )}
@@ -653,7 +733,7 @@ export default function Home() {
             <section className="pt-3">
               <div className="d-flex justify-content-between align-items-center flex-wrap gap-2">
                 <h2 className="h4 mb-0">Today&apos;s Buy Signals</h2>
-                <button className="btn btn-primary btn-sm" onClick={() => { setRecomputedAt(new Date().toLocaleString("en-CA", { timeZone: "America/Toronto" })); pushToast("Signals recomputed from the latest daily refresh.", "info"); }}>Recompute now</button>
+                <button className="btn btn-primary btn-sm" onClick={() => { setRecomputedAt(new Date().toLocaleString("en-CA", { timeZone: "America/Toronto" }).replace(/\.$/, "")); pushToast("Signals recomputed from the latest daily refresh.", "info"); }}>Recompute now</button>
               </div>
               <p className="text-muted">As of {DATA_AS_OF} (latest daily refresh){recomputedAt ? ` · recomputed ${recomputedAt}` : ""}. Score ≥ 45, and the long supply/demand setup must still pass on recompute. Signals only — no live orders.</p>
               <div className="row g-2 mb-3">
@@ -774,21 +854,39 @@ export default function Home() {
               <h2 className="h4">AI ↔ Energy Linkage &amp; Power-Chain Linked Triggers</h2>
               <p className="text-muted">AI leaders: NVDA, AMD, AVGO, MSFT, GOOGL, AMZN, META (ANT in the cluster). Energy followers: XOM, CVX, COP, OXY, SLB + utilities. When a leader confirms, the chain arms the follower — the follower fires only on its own confirmation. If the leader fails, the chain cancels and says why. IBKR conditional orders and Fidelity contingent orders are one hand-set threshold on one order — this is a discovered linkage with confirmation, chain backtest and robo tilt, which none of the 16 assessed platforms pre-builds.</p>
               <div className="row g-3">
-                {chains.map((c) => (
+                {displayChains.map((c) => (
                   <div className="col-md-4" key={c.id}>
                     <div className={`card card-lift h-100 border-${c.status === "confirmed" ? "success" : c.status === "cancelled" ? "danger" : "warning"}`}>
                       <div className="card-body">
                         <h3 className="h6">{c.leader} → {c.followers.join(" + ")}</h3>
                         <span className={`badge bg-${c.status === "confirmed" ? "success" : c.status === "cancelled" ? "danger" : "warning"}`}>{c.status.toUpperCase()}</span>
+                        {chainSimState[c.id] && <span className="badge bg-secondary ms-1">SIMULATED</span>}
                         <p className="small mt-2 mb-2">{c.reason}</p>
                         <ol className="small mb-2">
                           {c.steps.map((st, i) => (
                             <li key={i}><strong>{st.name} — {st.symbol}:</strong> {st.state} — {st.detail}</li>
                           ))}
                         </ol>
-                        <div className="d-flex gap-2">
-                          <button className="btn btn-sm btn-outline-success" onClick={() => { setChainSim((p) => ({ ...p, [c.id]: "Simulated: leader confirmed → follower checked its own setup and fired (paper). No live order." })); pushToast(`Chain ${c.leader} → ${c.followers.join(" + ")}: leader-confirm simulation run.`, "info"); }}>Simulate leader confirms</button>
-                          <button className="btn btn-sm btn-outline-danger" onClick={() => { setChainSim((p) => ({ ...p, [c.id]: "Simulated: leader failed → chain cancelled before any follower fired. That is the protection working." })); pushToast(`Chain ${c.leader} → ${c.followers.join(" + ")}: leader-fail simulation run — chain cancelled.`, "info"); }}>Simulate leader fails</button>
+                        <div className="d-flex gap-2 flex-wrap">
+                          <button className="btn btn-sm btn-outline-success" onClick={() => {
+                            const live = chains.find((x) => x.id === c.id)!;
+                            setChainSimState((p) => ({ ...p, [c.id]: { status: "confirmed", steps: live.steps.map((st, i) => i === 0 ? { ...st, state: "confirmed", detail: `Simulated: ${st.symbol} confirmed — BOS validated in the simulation.` } : { ...st, state: "confirmed", detail: `Simulated: ${st.symbol} fired on its own confirmation after the leader (paper). No live order.` }) } }));
+                            setChainSim((p) => ({ ...p, [c.id]: "Simulated: leader confirmed → follower checked its own setup and fired (paper). No live order." }));
+                            pushToast(`Chain ${c.leader} → ${c.followers.join(" + ")}: leader-confirm simulation run.`, "info");
+                          }}>Simulate leader confirms</button>
+                          <button className="btn btn-sm btn-outline-danger" onClick={() => {
+                            const live = chains.find((x) => x.id === c.id)!;
+                            setChainSimState((p) => ({ ...p, [c.id]: { status: "cancelled", steps: live.steps.map((st, i) => i === 0 ? { ...st, state: "cancelled", detail: `Simulated: ${st.symbol} failed — broke below its demand zone.` } : { ...st, state: "cancelled", detail: `Simulated: cancelled with the chain — no ${st.symbol} trigger was sent.` }) } }));
+                            setChainSim((p) => ({ ...p, [c.id]: "Simulated: leader failed → chain cancelled before any follower fired. That is the protection working." }));
+                            pushToast(`Chain ${c.leader} → ${c.followers.join(" + ")}: leader-fail simulation run — chain cancelled.`, "info");
+                          }}>Simulate leader fails</button>
+                          {chainSimState[c.id] && (
+                            <button className="btn btn-sm btn-outline-secondary" onClick={() => {
+                              setChainSimState((p) => { const n = { ...p }; delete n[c.id]; return n; });
+                              setChainSim((p) => { const n = { ...p }; delete n[c.id]; return n; });
+                              pushToast(`Chain ${c.leader} → ${c.followers.join(" + ")}: simulation reset to the live chain state.`, "info");
+                            }}>Reset simulation</button>
+                          )}
                         </div>
                         {chainSim[c.id] && <p className="small mt-2 mb-0">{chainSim[c.id]}</p>}
                       </div>
@@ -884,7 +982,7 @@ export default function Home() {
                         <ExpectancyBars inR={wf.inSample.expectancyR} outR={wf.outSample.expectancyR} />
                         <p className="small mb-1">Tune year 1 (Nov 2024 – Oct 2025): expectancy <strong>{wf.inSample.expectancyR}R</strong>, return {wf.inSample.totalReturnPct}%.</p>
                         <p className="small mb-1">Test untouched year 2 (Nov 2025 – Nov 2026): expectancy <strong>{wf.outSample.expectancyR}R</strong>, return {wf.outSample.totalReturnPct}%.</p>
-                        <p className="small mb-0">Decay: {wf.decayPct}R. {wf.flagged ? <span className="badge bg-warning text-dark">DECAY FLAGGED — treat with caution</span> : <span className="badge bg-success">No material decay</span>}</p>
+                        <p className="small mb-0">Decay: {wf.decayPct}R. {wf.flagReason === "negative" ? <span className="badge bg-danger">FAILS — negative expectancy in the untouched year</span> : wf.flagReason === "decay" ? <span className="badge bg-warning text-dark">DECAY FLAGGED — treat with caution</span> : <span className="badge bg-success">No material decay</span>}</p>
                       </div></div></div>
                       <div className="col-md-6"><div className="card h-100"><div className="card-body">
                         <h3 className="h6">Daily stress test — {btSymbol}</h3>
@@ -1047,7 +1145,7 @@ export default function Home() {
               </div>
               <div className="card"><div className="card-body">
                 <h3 className="h6">Console-style report</h3>
-                <p className="small mb-1">Holdings value (USD): ${holdings.reduce((a, h) => a + h.shares * priceOf(h.symbol), 0).toLocaleString("en-CA", { maximumFractionDigits: 2 })} · (CAD): ${(holdings.reduce((a, h) => a + h.shares * priceOf(h.symbol), 0) * FX_CAD_PER_USD).toLocaleString("en-CA", { maximumFractionDigits: 2 })}</p>
+                <p className="small mb-1">Holdings value (USD): ${pfConsoleTotalUsd.toLocaleString("en-CA", { maximumFractionDigits: 2 })}{pfAccount !== "all" ? ` — ${pfAccount} only` : ""} · (CAD): ${(pfConsoleTotalUsd * FX_CAD_PER_USD).toLocaleString("en-CA", { maximumFractionDigits: 2 })}</p>
                 <p className="small mb-1">Paper account value: ${accountValue.toLocaleString("en-CA", { maximumFractionDigits: 2 })} (cash ${cash.toLocaleString("en-CA", { maximumFractionDigits: 2 })} + positions ${portfolioValue.toLocaleString("en-CA", { maximumFractionDigits: 2 })})</p>
                 <p className="small mb-0">Tax shape (Canada): TFSA — tax-free growth; RRSP — tax-deferred; Non-registered — capital gains / dividends taxable. This is a tracker, not tax advice.</p>
               </div></div>
@@ -1192,7 +1290,7 @@ export default function Home() {
         <p className="small text-muted">Paper only — no broker is connected and no live order is ever placed.</p>
         <label className="form-label">Stock</label>
         <select className="form-select mb-2" value={buySymbol} onChange={(e) => setBuySymbol(e.target.value)}>
-          {stocks.slice(0, 60).map((s) => <option key={s.symbol} value={s.symbol}>{s.symbol} — ${s.price.toFixed(2)}</option>)}
+          {stocks.map((s) => <option key={s.symbol} value={s.symbol}>{s.symbol} — ${s.price.toFixed(2)}</option>)}
         </select>
         <label className="form-label">Amount (USD)</label>
         <input className={`form-control mb-2 ${buyErr ? "is-invalid" : ""}`} value={buyAmount} onChange={(e) => { setBuyAmount(e.target.value); setBuyErr(""); }} inputMode="decimal" aria-label="Buy amount in USD" />
@@ -1211,7 +1309,7 @@ export default function Home() {
         <p className="small text-muted">A standing order (up to 1 year, OCO): fires at the trigger price, then exits at target or stop — whichever comes first. Paper only.</p>
         <label className="form-label">Stock</label>
         <select className="form-select mb-2" value={gttSymbol} onChange={(e) => setGttSymbol(e.target.value)}>
-          {stocks.slice(0, 60).map((s) => <option key={s.symbol} value={s.symbol}>{s.symbol} — ${s.price.toFixed(2)}</option>)}
+          {stocks.map((s) => <option key={s.symbol} value={s.symbol}>{s.symbol} — ${s.price.toFixed(2)}</option>)}
         </select>
         <div className="row g-2">
           <div className="col-4"><label className="form-label">Trigger $</label><input className="form-control" value={gttTrigger} onChange={(e) => { setGttTrigger(e.target.value); setGttErr(""); }} inputMode="decimal" /></div>
