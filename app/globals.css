@@ -5,14 +5,16 @@
 
 /* Realistic photographic backdrop (background layer only — no layout, spacing
    or structure changes). A photographic over-the-shoulder shot of a person
-   checking stock charts on a monitor, under a strong scrim (photographic
-   backgrounds need a heavier scrim than the old abstract motif), so text
-   stays fully readable. The app shell, topbar and cards keep their own
-   solid surfaces; the photo shows mainly in the page margins. */
+   checking stock charts on a monitor. The global scrim is light so the photo
+   — including the monitor's chart/dashboard — stays clearly visible and sharp;
+   text that sits directly on the photo is protected instead by a local scrim
+   behind that text zone only (see below). The app shell, topbar and cards
+   keep their own solid surfaces; the photo shows in the page margins and in
+   the gaps between blocks. */
 body {
   background-color: #f6f8fb;
   background-image:
-    linear-gradient(rgba(246, 248, 251, 0.90), rgba(246, 248, 251, 0.93)),
+    linear-gradient(rgba(246, 248, 251, 0.40), rgba(246, 248, 251, 0.40)),
     url("/market-bg.jpg");
   background-size: cover;
   background-attachment: fixed;
@@ -23,16 +25,70 @@ body {
 
 [data-bs-theme="dark"] body {
   background-color: #0b1220;
-  /* Heavy dark scrim in dark mode: the photo stays barely visible and can
-     never hurt readability. */
+  /* Light dark-mode scrim: the photo stays clearly visible; text that sits
+     directly on it is protected by the local scrims below. */
   background-image:
-    linear-gradient(rgba(11, 18, 32, 0.95), rgba(11, 18, 32, 0.96)),
+    linear-gradient(rgba(11, 18, 32, 0.50), rgba(11, 18, 32, 0.50)),
     url("/market-bg.jpg");
   background-size: cover;
   background-attachment: fixed;
   background-position: center top;
   background-repeat: no-repeat;
   color: #e2e8f0;
+}
+
+/* Local text-zone scrims: headings, intro paragraphs, details and the small
+   count labels that sit directly on the photo (not inside a card, alert,
+   hero or table) get a near-opaque soft panel behind them only, so grey
+   intro/footer text keeps ≥4.5:1 contrast over any part of the photo. No
+   padding or margins are added, so text stays exactly where it was. */
+.app-content section > h2,
+.app-content section > h3,
+.app-content section > p,
+.app-content section > details,
+.app-content section > .d-flex > h2,
+.app-content section > .row > [class*="col-"] > p.small,
+.app-content section > .row > [class*="col-"] > label.form-label,
+.app-content section > nav > span.small,
+.app-content .table-responsive,
+.app-content > footer {
+  background: linear-gradient(rgba(246, 248, 251, 0.92), rgba(246, 248, 251, 0.92));
+  border-radius: 0.5rem;
+}
+
+/* The verdict-bar line ("● N pass · ● N watch · ● N fail") carries Bootstrap
+   semantic-colour text: amber is only ~1.6:1 on any light background, and
+   green needs a near-pure-white background to stay ≥4.5:1, so this one line
+   gets a solid white panel instead of the translucent scrim. */
+.app-content section > .row > [class*="col-"] > div > p.small {
+  background: #ffffff;
+  border-radius: 0.5rem;
+}
+
+/* Inline count labels ("N of 20 shown", …) in the filter rows: a soft pill
+   behind the text only. */
+.app-content section > .row > [class*="col-"] > span.small {
+  background: linear-gradient(rgba(246, 248, 251, 0.92), rgba(246, 248, 251, 0.92));
+  border-radius: 999px;
+  padding: 0.1rem 0.5rem;
+}
+
+[data-bs-theme="dark"] .app-content section > h2,
+[data-bs-theme="dark"] .app-content section > h3,
+[data-bs-theme="dark"] .app-content section > p,
+[data-bs-theme="dark"] .app-content section > details,
+[data-bs-theme="dark"] .app-content section > .d-flex > h2,
+[data-bs-theme="dark"] .app-content section > .row > [class*="col-"] > p.small,
+[data-bs-theme="dark"] .app-content section > .row > [class*="col-"] > label.form-label,
+[data-bs-theme="dark"] .app-content section > nav > span.small,
+[data-bs-theme="dark"] .app-content .table-responsive,
+[data-bs-theme="dark"] .app-content > footer,
+[data-bs-theme="dark"] .app-content section > .row > [class*="col-"] > span.small {
+  background: linear-gradient(rgba(11, 18, 32, 0.90), rgba(11, 18, 32, 0.90));
+}
+
+[data-bs-theme="dark"] .app-content section > .row > [class*="col-"] > div > p.small {
+  background: #0b1220;
 }
 
 /* Smooth theme + interaction transitions */
