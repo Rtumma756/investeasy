@@ -809,6 +809,7 @@ export default function Home() {
         <main className="container-fluid py-4 app-content">
           {view === "home" && (
             <section>
+              <div className="mobile-photo-band" role="img" aria-label="Investor checking stock charts on a monitor" />
               <div className="hero p-4 p-md-5 mb-3 text-center">
                 <h1 className="h2 mb-2">InvestEasy</h1>
                 <p className="lead mb-2">Ranked stock signals you can practise on — paper-only, never advice.</p>

@@ -108,6 +108,12 @@ body, .card, .table, .btn, .nav-link, .sidebar-link, .form-control, .form-select
   border-radius: 1rem;
 }
 
+/* Mobile-only photo band (see the max-width: 767px block below): hidden on
+   desktop, shown as a real photo strip on phones only. No text sits on it. */
+.mobile-photo-band {
+  display: none;
+}
+
 .score-bar { height: 8px; }
 .spark { display: block; }
 .disclaimer { font-size: 0.85rem; }
@@ -298,6 +304,24 @@ body, .card, .table, .btn, .nav-link, .sidebar-link, .form-control, .form-select
   /* Fixed attachment repaints badly on mobile browsers; scroll instead. */
   body, [data-bs-theme="dark"] body { background-attachment: scroll; }
   .app-content { padding-left: 0.75rem; padding-right: 0.75rem; }
+  /* Mobile-only photo band: the same /market-bg.jpg as the page background,
+     shown as a real strip under the header / above the hero, so the photo is
+     actually visible on narrow screens where the solid panels otherwise cover
+     it almost entirely. No text sits on the band, so no scrim is needed and
+     there is no overlay-text contrast to lose. Crop frames the sharpest part
+     of the photo — the woman and the monitor, upper-centre/right. Desktop is
+     untouched: the band stays display: none above 767px. */
+  .mobile-photo-band {
+    display: block;
+    height: 200px;
+    margin-bottom: 0.75rem;
+    border-radius: 0.75rem;
+    border: 1px solid var(--bs-border-color);
+    background-image: url("/market-bg.jpg");
+    background-size: cover;
+    background-position: center 30%;
+    background-repeat: no-repeat;
+  }
   .hero { border-radius: 0.75rem; }
   .btn { min-height: 40px; }
   .btn-sm { min-height: 34px; }
@@ -309,7 +333,7 @@ body, .card, .table, .btn, .nav-link, .sidebar-link, .form-control, .form-select
 /* ---------------- Print ---------------- */
 
 @media print {
-  .app-sidebar, .app-topbar, .mobile-nav, .no-print, .toast-container, .modal-backdrop-custom {
+  .app-sidebar, .app-topbar, .mobile-nav, .mobile-photo-band, .no-print, .toast-container, .modal-backdrop-custom {
     display: none !important;
   }
   body {
