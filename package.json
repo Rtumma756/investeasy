@@ -1,1 +1,25 @@
-{"dependencies":{"bootstrap":"^5.3.8","next":"^16.0.0","react":"^19.0.0","react-dom":"^19.0.0"},"description":"InvestEasy — free personal stock-analysis tool for US + Canadian stocks. Signals, supply & demand, Power-Chain linked triggers, backtesting, paper trading. Facilitator tool, not advice. Paper-only.","devDependencies":{"@types/node":"^22.0.0","@types/react":"^19.0.0","@types/react-dom":"^19.0.0","typescript":"^5.7.0"},"name":"investeasy","private":true,"scripts":{"build":"next build","dev":"next dev","lint":"next lint","start":"next start"},"version":"1.0.0"}
+{
+  "dependencies": {
+    "bootstrap": "^5.3.8",
+    "next": "^16.0.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "@google/genai": "^3.6.1"
+  },
+  "description": "InvestEasy \u2014 free personal stock-analysis tool for US + Canadian stocks. Signals, supply & demand, Power-Chain linked triggers, backtesting, paper trading. Facilitator tool, not advice. Paper-only.",
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "typescript": "^5.7.0"
+  },
+  "name": "investeasy",
+  "private": true,
+  "scripts": {
+    "build": "next build",
+    "dev": "next dev",
+    "lint": "next lint",
+    "start": "next start"
+  },
+  "version": "1.0.0"
+}

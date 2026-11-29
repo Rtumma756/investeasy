@@ -9,6 +9,8 @@ import {
   MIN_RR_DEFAULT, backtestStrategy, closedLoop, computeRegime, dailyStress,
   lossLimitCheck, powerChains, roboAllocation, timeMachine, todaysSignals, walkForward,
 } from "../lib/engine";
+import Genie from "../components/Genie";
+import type { GenieContext } from "../lib/genie";
 import type { GttOrder, JournalEntry, Mode, Position, PowerChain, Stock } from "../lib/types";
 
 const DISCLAIMER =
@@ -751,6 +753,35 @@ export default function Home() {
     kind: (e) => e.kind,
     impact: (e) => e.impact,
   });
+
+  // Genie context: the app's own live state, passed to the Genie panel.
+  // Genie answers from this — never from invented numbers.
+  const genieCtx: GenieContext = useMemo(() => ({
+    stocks,
+    signals,
+    loading: false,
+    dataAsOf: DATA_AS_OF,
+    regimeLabel: regime.label,
+    regimeDetail: regime.detail,
+    uptrendPct,
+    minRR: MIN_RR_DEFAULT,
+    watchlist,
+    holdings,
+    paperCash: cash,
+    paperPositions: positions,
+    accountValue,
+    gtts,
+    journal,
+    robo,
+    chains: displayChains,
+    calendar: CALENDAR_EVENTS,
+    lossCheck,
+    ruleExample: `${rbWhen} ${rbAnd}, ${rbThen}`,
+    backtest: (strategy, symbol) => backtestStrategy(strategy, symbol, priceOf(symbol)),
+    walkForward: (strategy, symbol) => walkForward(strategy, symbol, priceOf(symbol)),
+    dailyStress: (symbol) => dailyStress(symbol, priceOf(symbol)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }), [stocks, signals, regime, uptrendPct, watchlist, holdings, cash, positions, accountValue, gtts, journal, robo, displayChains, lossCheck, rbWhen, rbAnd, rbThen]);
 
   const openBuyModal = (symbol: string, amount: string) => {
     setBuySymbol(symbol);
@@ -1559,6 +1590,9 @@ export default function Home() {
       </div>
 
       <Toasts toasts={toasts} />
+
+      {/* Genie floating helper — the only addition to this page. */}
+      <Genie ctx={genieCtx} />
 
       <Modal open={modal === "buy"} title="Paper buy ticket" onClose={() => setModal(null)} footer={
         <>
