@@ -214,7 +214,7 @@ function ExpectancyBars({ inR, outR }: { inR: number; outR: number }) {
   const max = Math.max(Math.abs(inR), Math.abs(outR), 0.5);
   const row = (v: number, label: string) => (
     <div className="mb-2" key={label}>
-      <div className="d-flex justify-content-between small"><span>{label}</span><strong className={v >= 0 ? "text-success" : "text-danger"}>{v}R</strong></div>
+      <div className="d-flex justify-content-between small"><span>{label}</span><strong className={v >= 0 ? "text-success" : "text-danger"}>{v.toFixed(2)}R</strong></div>
       <div className="progress" style={{ height: 10 }} role="progressbar" aria-valuenow={v} aria-valuemin={-max} aria-valuemax={max}>
         <div className={`progress-bar ${v >= 0 ? "bg-success" : "bg-danger"}`} style={{ width: `${(Math.abs(v) / max) * 100}%` }} />
       </div>
@@ -476,9 +476,13 @@ export default function Home() {
   const top500PageSafe = Math.min(top500Page, top500PageCount - 1);
   const top500PageRows = top500Sort.sorted.slice(top500PageSafe * TOP500_PAGE_SIZE, top500PageSafe * TOP500_PAGE_SIZE + TOP500_PAGE_SIZE);
   // Chains as displayed: a running simulation overrides badge + steps until reset.
+  // The intro line (reason) is overridden too, so a simulated chain never still
+  // describes its live state; reset deletes the sim entry and the live reason returns.
   const displayChains = chains.map((c) => {
     const sim = chainSimState[c.id];
-    return sim ? { ...c, status: sim.status, steps: sim.steps } : c;
+    return sim ? { ...c, status: sim.status, steps: sim.steps, reason: sim.status === "confirmed"
+      ? `Simulated: ${c.leader} confirmed in the simulation — followers fired on their own confirmation (paper). Live chain state is unchanged; reset to return to it.`
+      : `Simulated: ${c.leader} failed in the simulation — the chain cancelled before any follower fired (paper). Live chain state is unchanged; reset to return to it.` } : c;
   });
   const topSort = useSortable(filteredTop, "score", -1, {
     rank: (s) => top20.indexOf(s) + 1,
@@ -980,9 +984,14 @@ export default function Home() {
                       <div className="col-md-6"><div className="card h-100"><div className="card-body">
                         <h3 className="h6">Walk-forward — {btStrategy} on {btSymbol}</h3>
                         <ExpectancyBars inR={wf.inSample.expectancyR} outR={wf.outSample.expectancyR} />
-                        <p className="small mb-1">Tune year 1 (Nov 2024 – Oct 2025): expectancy <strong>{wf.inSample.expectancyR}R</strong>, return {wf.inSample.totalReturnPct}%.</p>
-                        <p className="small mb-1">Test untouched year 2 (Nov 2025 – Nov 2026): expectancy <strong>{wf.outSample.expectancyR}R</strong>, return {wf.outSample.totalReturnPct}%.</p>
-                        <p className="small mb-0">Decay: {wf.decayPct}R. {wf.flagReason === "negative" ? <span className="badge bg-danger">FAILS — negative expectancy in the untouched year</span> : wf.flagReason === "decay" ? <span className="badge bg-warning text-dark">DECAY FLAGGED — treat with caution</span> : <span className="badge bg-success">No material decay</span>}</p>
+                        <p className="small mb-1">Tune year 1 (Nov 2024 – Oct 2025): expectancy <strong>{wf.inSample.expectancyR.toFixed(2)}R</strong>, return {wf.inSample.totalReturnPct}%.</p>
+                        <p className="small mb-1">Test untouched year 2 (Nov 2025 – Nov 2026): expectancy <strong>{wf.outSample.expectancyR.toFixed(2)}R</strong>, return {wf.outSample.totalReturnPct}%.</p>
+                        <p className="small mb-0">Decay: {wf.decayPct.toFixed(2)}R. {wf.flagReason === "negative" ? <span className="badge bg-danger">FAILS — negative expectancy in the untouched year</span> : wf.flagReason === "decay" ? <span className="badge bg-warning text-dark">DECAY FLAGGED — treat with caution</span> : <span className="badge bg-success">No material decay</span>}</p>
+                        {wf.inSample.expectancyR === wf.outSample.expectancyR && (
+                          <p className="small mb-0 text-muted">Both years show the same expectancy ({wf.inSample.expectancyR.toFixed(2)}R) — {wf.inSample.expectancyR === -1
+                            ? `every trade in each year hit the −1R loss floor (${wf.inSample.trades} trades in year 1, ${wf.outSample.trades} in year 2), so the value is genuinely identical, not copied.`
+                            : "the underlying figures coincide."} The years still differ in return ({wf.inSample.totalReturnPct}% vs {wf.outSample.totalReturnPct}%).</p>
+                        )}
                       </div></div></div>
                       <div className="col-md-6"><div className="card h-100"><div className="card-body">
                         <h3 className="h6">Daily stress test — {btSymbol}</h3>
