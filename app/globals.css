@@ -183,7 +183,8 @@ body, .card, .table, .btn, .nav-link, .sidebar-link, .form-control, .form-select
 
 /* ---------------- Carousels (one step at a time) ---------------- */
 
-.learn-carousel, .bt-carousel { touch-action: pan-y; }
+.learn-carousel, .bt-carousel { touch-action: pan-y; cursor: grab; }
+.learn-carousel.carousel-dragging, .bt-carousel.carousel-dragging { user-select: none; -webkit-user-select: none; cursor: grabbing; }
 .learn-carousel:focus-visible, .bt-carousel:focus-visible {
   outline: 2px solid #2563eb;
   outline-offset: 2px;

@@ -46,11 +46,14 @@ function Disclaimer() {
 }
 
 /* ---------------- Carousel (same pattern as Exam Prep dashboard) ---------------- */
-/* One step at a time: Previous/Next buttons, clickable dots, touch swipe, arrow keys. */
+/* One step at a time: Previous/Next buttons, clickable dots, touch swipe, arrow keys,
+   and mouse/trackpad drag — a drag across a card advances it instead of selecting text. */
 function useCarousel(count: number) {
   const [idx, setIdx] = useState(0);
+  const [dragging, setDragging] = useState(false);
   const safe = Math.max(0, Math.min(idx, Math.max(count - 1, 0)));
   const touchXRef = useRef<number | null>(null);
+  const dragRef = useRef<{ x: number; active: boolean; id: number } | null>(null);
   const next = () => setIdx((i) => Math.min(i + 1, Math.max(count - 1, 0)));
   const prev = () => setIdx((i) => Math.max(i - 1, 0));
   const go = (i: number) => setIdx(Math.max(0, Math.min(i, Math.max(count - 1, 0))));
@@ -66,7 +69,37 @@ function useCarousel(count: number) {
     if (e.key === "ArrowRight") { e.preventDefault(); next(); }
     else if (e.key === "ArrowLeft") { e.preventDefault(); prev(); }
   };
-  return { idx: safe, next, prev, go, onTouchStart, onTouchEnd, onKeyDown };
+  /* Pointer drag: mouse (and pen) only — touch already has its own swipe handlers,
+     and handling both would advance twice. Drags starting on a control (input,
+     select, button, link) are left alone so the control still works. */
+  const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === "touch") return;
+    if ((e.target as HTMLElement).closest("input,select,textarea,button,a")) return;
+    dragRef.current = { x: e.clientX, active: false, id: e.pointerId };
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+  const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const d = dragRef.current;
+    if (!d || e.pointerId !== d.id) return;
+    if (!d.active && Math.abs(e.clientX - d.x) > 8) {
+      d.active = true;
+      setDragging(true);
+      window.getSelection()?.removeAllRanges();
+    }
+  };
+  const onPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    const d = dragRef.current;
+    dragRef.current = null;
+    if (!d || e.pointerId !== d.id) return;
+    if (d.active) {
+      setDragging(false);
+      window.getSelection()?.removeAllRanges();
+      const dx = e.clientX - d.x;
+      if (Math.abs(dx) >= 50) { if (dx < 0) next(); else prev(); }
+    }
+  };
+  const onPointerCancel = () => { dragRef.current = null; setDragging(false); };
+  return { idx: safe, dragging, next, prev, go, onTouchStart, onTouchEnd, onKeyDown, onPointerDown, onPointerMove, onPointerUp, onPointerCancel };
 }
 
 function CarouselNav({ label, count, c }: { label: string; count: number; c: ReturnType<typeof useCarousel> }) {
@@ -91,7 +124,7 @@ function CarouselNav({ label, count, c }: { label: string; count: number; c: Ret
 
 /* Small diagram per Learn lesson — a picture beats a paragraph. */
 function LessonVisual({ i }: { i: number }) {
-  const common = { width: "100%", height: 64, viewBox: "0 0 200 64", role: "img" as const, "aria-hidden": true };
+  const common = { width: "100%", height: 96, viewBox: "0 0 200 64", role: "img" as const, "aria-hidden": true };
   switch (i % 8) {
     case 0: // demand / supply zones
       return (<svg {...common}><rect x="10" y="38" width="180" height="14" fill="rgba(22,163,74,0.25)" /><rect x="10" y="12" width="180" height="14" fill="rgba(220,38,38,0.25)" /><polyline points="10,52 60,52 60,30 110,30 110,18 190,18" fill="none" stroke="#2563eb" strokeWidth="2" /><text x="14" y="48" fontSize="9" fill="#16a34a">Demand zone</text><text x="14" y="22" fontSize="9" fill="#dc2626">Supply zone</text></svg>);
@@ -107,8 +140,8 @@ function LessonVisual({ i }: { i: number }) {
       return (<svg {...common}><line x1="10" y1="32" x2="190" y2="32" stroke="#94a3b8" strokeWidth="2" />{[40, 85, 130, 175].map((x) => (<circle key={x} cx={x} cy="32" r="6" fill="#d97706" />))}<text x="10" y="56" fontSize="9" fill="#64748b">Dec → Feb: float roughly doubles</text></svg>);
     case 6: // chain links
       return (<svg {...common}><rect x="20" y="20" width="60" height="24" rx="12" fill="none" stroke="#2563eb" strokeWidth="2" /><rect x="120" y="20" width="60" height="24" rx="12" fill="none" stroke="#16a34a" strokeWidth="2" /><line x1="80" y1="32" x2="120" y2="32" stroke="#2563eb" strokeWidth="2" /><text x="50" y="36" textAnchor="middle" fontSize="9" fill="#2563eb">AI leader</text><text x="150" y="36" textAnchor="middle" fontSize="9" fill="#16a34a">Energy</text></svg>);
-    default: // paper shield
-      return (<svg {...common}><path d="M100 8 L132 20 V36 C132 50 118 58 100 62 C82 58 68 50 68 36 V20 Z" fill="rgba(37,99,235,0.15)" stroke="#2563eb" strokeWidth="2" /><text x="100" y="40" textAnchor="middle" fontSize="11" fontWeight="700" fill="#2563eb">$100k</text><text x="100" y="54" textAnchor="middle" fontSize="8" fill="#64748b">virtual — no real money</text></svg>);
+    default: // paper shield — shield on top, caption below it with clear air, not tucked under the point
+      return (<svg width="100%" height={96} viewBox="0 0 200 84" role="img" aria-hidden="true"><path d="M100 4 L128 14 V30 C128 42 116 50 100 54 C84 50 72 42 72 30 V14 Z" fill="rgba(37,99,235,0.15)" stroke="#2563eb" strokeWidth="2" /><text x="100" y="34" textAnchor="middle" fontSize="11" fontWeight="700" fill="#2563eb">$100k</text><text x="100" y="72" textAnchor="middle" fontSize="9" fill="#64748b">virtual — no real money</text></svg>);
   }
 }
 
@@ -300,6 +333,88 @@ function ExpectancyBars({ inR, outR }: { inR: number; outR: number }) {
     <div>
       {row(inR, "Year 1 — tuned (Nov 2024 – Oct 2025)")}
       {row(outR, "Year 2 — untouched (Nov 2025 – Nov 2026)")}
+    </div>
+  );
+}
+
+/* Daily stress: one bar per day's move — worst day in red. Same SVG style as the other diagrams. */
+function StressBars({ symbol, price }: { symbol: string; price: number }) {
+  const bars = dailyBars(symbol, price, 62);
+  const chgs: number[] = [];
+  for (let i = 1; i < bars.length; i++) chgs.push(((bars[i].close - bars[i - 1].close) / bars[i - 1].close) * 100);
+  const worst = Math.min(...chgs);
+  const worstIdx = chgs.indexOf(worst);
+  const maxAbs = Math.max(...chgs.map(Math.abs), 0.5);
+  const W = 640, H = 90, mid = H / 2;
+  const bw = W / chgs.length;
+  return (
+    <div className="mb-2">
+      <svg viewBox={`0 0 ${W} ${H}`} className="w-100" role="img" aria-label={`Daily moves over ${bars.length} bars; worst day ${worst.toFixed(2)} percent`}>
+        <line x1="0" y1={mid} x2={W} y2={mid} stroke="#94a3b8" strokeWidth="1" />
+        {chgs.map((c, j) => {
+          const h = Math.max(1.5, (Math.abs(c) / maxAbs) * (mid - 10));
+          return <rect key={j} x={(j * bw + 1).toFixed(1)} y={c >= 0 ? mid - h : mid} width={Math.max(1, bw - 2)} height={h} fill={j === worstIdx ? "#dc2626" : c >= 0 ? "#16a34a" : "#f59e0b"} rx="1" />;
+        })}
+      </svg>
+      <p className="small text-muted mb-0">Each bar is one day's move ({bars.length} bars). Green up, amber down, red = worst day ({worst.toFixed(2)}%).</p>
+    </div>
+  );
+}
+
+/* Time machine: predicted move (dashed blue) vs what actually happened over 3 months (solid). */
+function TimeMachineVisual({ predicted, actual }: { predicted: number; actual: number }) {
+  const W = 640, H = 90, x0 = 60, x1 = 580, y0 = 56;
+  const clamp = (v: number) => Math.max(-32, Math.min(32, v));
+  const yP = y0 - clamp(predicted) * 1.1;
+  const yA = y0 - clamp(actual) * 1.1;
+  const actualColor = actual >= 0 ? "#16a34a" : "#dc2626";
+  return (
+    <div className="mb-2">
+      <svg viewBox={`0 0 ${W} ${H}`} className="w-100" role="img" aria-label={`Predicted ${predicted} percent over 3 months, actual ${actual} percent`}>
+        <text x="8" y="14" fontSize="11" fill="#2563eb">- - Predicted {predicted >= 0 ? "+" : ""}{predicted}%</text>
+        <text x="200" y="14" fontSize="11" fill={actualColor}>— Actual 3m {actual >= 0 ? "+" : ""}{actual}%</text>
+        <line x1="20" y1={y0} x2="620" y2={y0} stroke="#94a3b8" strokeWidth="1" />
+        <circle cx={x0} cy={y0} r="4" fill="#2563eb" />
+        <text x={x0} y={y0 + 20} textAnchor="middle" fontSize="11" fill="#64748b">As-of date</text>
+        <line x1={x0} y1={y0} x2={x1} y2={yP} stroke="#2563eb" strokeWidth="2" strokeDasharray="6 4" />
+        <line x1={x0} y1={y0} x2={x1} y2={yA} stroke={actualColor} strokeWidth="2" />
+        <circle cx={x1} cy={yP} r="3.5" fill="#2563eb" />
+        <circle cx={x1} cy={yA} r="3.5" fill={actualColor} />
+      </svg>
+      <p className="small text-muted mb-0">Dashed blue = predicted from the as-of date; solid = what actually happened over the next 3 months.</p>
+    </div>
+  );
+}
+
+/* Closed-loop: in-sample vs out-of-sample error per iteration — iteration 4's
+   out-of-sample bar turns red, the rollback the table describes. */
+function LoopVisual({ rows }: { rows: Array<{ iteration: number; inSampleError: number; outSampleError: number; action: string }> }) {
+  const max = Math.max(...rows.flatMap((r) => [r.inSampleError, r.outSampleError]), 1);
+  const W = 640, H = 96, base = 78;
+  const groupW = W / rows.length;
+  const barW = 34;
+  return (
+    <div className="mb-2">
+      <svg viewBox={`0 0 ${W} ${H}`} className="w-100" role="img" aria-label={`Out-of-sample error by iteration: ${rows.map((r) => `iteration ${r.iteration}, ${r.outSampleError}`).join("; ")}`}>
+        <line x1="0" y1={base} x2={W} y2={base} stroke="#94a3b8" strokeWidth="1" />
+        {rows.map((r, j) => {
+          const cx = groupW * j + groupW / 2;
+          const inH = (r.inSampleError / max) * 56;
+          const outH = (r.outSampleError / max) * 56;
+          const rolledBack = /ROLLED BACK/.test(r.action);
+          return (
+            <g key={r.iteration}>
+              <rect x={cx - barW - 4} y={base - inH} width={barW} height={inH} fill="#2563eb" rx="2" />
+              <rect x={cx + 4} y={base - outH} width={barW} height={outH} fill={rolledBack ? "#dc2626" : "#16a34a"} rx="2" />
+              <text x={cx} y={base + 14} textAnchor="middle" fontSize="11" fill="#64748b">Iter {r.iteration}</text>
+            </g>
+          );
+        })}
+        <text x="8" y="14" fontSize="11" fill="#2563eb">■ In-sample error</text>
+        <text x="150" y="14" fontSize="11" fill="#16a34a">■ Out-of-sample error</text>
+        <text x="330" y="14" fontSize="11" fill="#dc2626">■ Rolled back</text>
+      </svg>
+      <p className="small text-muted mb-0">Errors shrink as the loop re-tunes — until iteration 4, where out-of-sample error jumps and the change is rolled back.</p>
     </div>
   );
 }
@@ -1091,6 +1206,7 @@ export default function Home() {
                     title: `Daily stress test — ${btSymbol}`,
                     el: (
                       <div>
+                        <StressBars symbol={btSymbol} price={priceOf(btSymbol)} />
                         <p className="small mb-1">Bars pooled: <strong>{stress.bars} daily bars</strong> ({stress.window}). Worst single day: <strong>{stress.worstDayPct}%</strong>.</p>
                         <p className="small mb-0">{stress.note}</p>
                       </div>
@@ -1108,6 +1224,7 @@ export default function Home() {
                           <div className="col-md-6"><p className="small text-muted mb-1">No look-ahead: the prediction uses only bars up to the as-of date, then is checked against what actually happened.</p></div>
                         </div>
                         <p className="small mt-2 mb-1"><strong>Prediction at {tm.asOf} ({tmSymbol}):</strong> {tm.prediction} — predicted {tm.predictedMovePct}% over 3 months.</p>
+                        <TimeMachineVisual predicted={tm.predictedMovePct} actual={tm.actual3m} />
                         <p className="small mb-1">Actual: 1 month {tm.actual1m}% · 3 months {tm.actual3m}% · 6 months {tm.actual6m}%.</p>
                         <p className="small mb-0">{tm.errorNote}</p>
                         <p className="small text-muted mb-0 mt-2">Worked example pre-loaded: NVDA as of May 1, 2026 (6 months ago) — the same calculation above.</p>
@@ -1118,6 +1235,7 @@ export default function Home() {
                     title: `Closed-loop learning — ${btSymbol}`,
                     el: (
                       <div>
+                        <LoopVisual rows={loop} />
                         <div className="table-responsive"><table className="table table-sm align-middle">
                           <thead><tr><th>Iteration</th><th>Parameters</th><th>In-sample error</th><th>Out-of-sample error</th><th>Action</th></tr></thead>
                           <tbody>
@@ -1135,12 +1253,16 @@ export default function Home() {
                   <div className="card p-3 p-md-4 mb-3">
                     <div className="d-flex justify-content-between align-items-center gap-2 flex-wrap">
                       <h3 className="h6 mb-0">{btSteps[btCarousel.idx].title} — {btCarousel.idx + 1} of {btSteps.length}</h3>
-                      <span className="small text-muted">Swipe on mobile, or use Next →</span>
+                      <span className="small text-muted">Drag, swipe, or use Next →</span>
                     </div>
                     <div
-                      className="bt-carousel mt-3"
+                      className={`bt-carousel mt-3${btCarousel.dragging ? " carousel-dragging" : ""}`}
                       onTouchStart={btCarousel.onTouchStart}
                       onTouchEnd={btCarousel.onTouchEnd}
+                      onPointerDown={btCarousel.onPointerDown}
+                      onPointerMove={btCarousel.onPointerMove}
+                      onPointerUp={btCarousel.onPointerUp}
+                      onPointerCancel={btCarousel.onPointerCancel}
                       tabIndex={0}
                       onKeyDown={btCarousel.onKeyDown}
                       aria-roledescription="carousel"
@@ -1384,23 +1506,27 @@ export default function Home() {
           {view === "learn" && (
             <section className="pt-3">
               <h2 className="h4">Learn Hub — plain-language lessons</h2>
-              <p className="text-muted">One lesson at a time — swipe, use Next, or press →.</p>
+              <p className="text-muted">One lesson at a time — drag, swipe, use Next, or press →.</p>
               <div className="card p-3 p-md-4 mb-4">
                 <div className="d-flex justify-content-between align-items-center gap-2 flex-wrap">
                   <h3 className="h5 mb-0">{LEARN_LESSONS[learnCarousel.idx].title} — {learnCarousel.idx + 1} of {LEARN_LESSONS.length}</h3>
-                  <span className="small text-muted">Swipe on mobile, or use Next →</span>
+                  <span className="small text-muted">Drag, swipe, or use Next →</span>
                 </div>
                 <div
-                  className="learn-carousel mt-3"
+                  className={`learn-carousel mt-3${learnCarousel.dragging ? " carousel-dragging" : ""}`}
                   onTouchStart={learnCarousel.onTouchStart}
                   onTouchEnd={learnCarousel.onTouchEnd}
+                  onPointerDown={learnCarousel.onPointerDown}
+                  onPointerMove={learnCarousel.onPointerMove}
+                  onPointerUp={learnCarousel.onPointerUp}
+                  onPointerCancel={learnCarousel.onPointerCancel}
                   tabIndex={0}
                   onKeyDown={learnCarousel.onKeyDown}
                   aria-roledescription="carousel"
                   aria-label={`Lesson ${learnCarousel.idx + 1} of ${LEARN_LESSONS.length}`}
                 >
                   <LessonVisual i={learnCarousel.idx} />
-                  <p className="small mb-0 mt-2">{LEARN_LESSONS[learnCarousel.idx].body}</p>
+                  <p className="small mb-0 mt-3">{LEARN_LESSONS[learnCarousel.idx].body}</p>
                 </div>
                 <CarouselNav label="lesson" count={LEARN_LESSONS.length} c={learnCarousel} />
               </div>
