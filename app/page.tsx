@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ANT_UNLOCKS, BROKER_GUIDE, CALENDAR_EVENTS, DATA_AS_OF, FX_CAD_PER_USD,
   LEARN_LESSONS, SD_DEFAULT_CONFIG, buildStocks, dailyBars, monthlyBars,
@@ -32,8 +32,84 @@ function Spark({ symbol, price, height = 36, width = 120 }: { symbol: string; pr
   );
 }
 
+/* Short disclaimer on every view: one line, full text behind "Learn more". */
 function Disclaimer() {
-  return <div className="alert alert-warning disclaimer mt-3 mb-0">{DISCLAIMER}</div>;
+  return (
+    <div className="alert alert-warning disclaimer mt-3 mb-0">
+      Signals only — not advice. Paper trading only; no live orders, ever.
+      <details className="mt-1">
+        <summary>Learn more</summary>
+        <span>{DISCLAIMER}</span>
+      </details>
+    </div>
+  );
+}
+
+/* ---------------- Carousel (same pattern as Exam Prep dashboard) ---------------- */
+/* One step at a time: Previous/Next buttons, clickable dots, touch swipe, arrow keys. */
+function useCarousel(count: number) {
+  const [idx, setIdx] = useState(0);
+  const safe = Math.max(0, Math.min(idx, Math.max(count - 1, 0)));
+  const touchXRef = useRef<number | null>(null);
+  const next = () => setIdx((i) => Math.min(i + 1, Math.max(count - 1, 0)));
+  const prev = () => setIdx((i) => Math.max(i - 1, 0));
+  const go = (i: number) => setIdx(Math.max(0, Math.min(i, Math.max(count - 1, 0))));
+  const onTouchStart = (e: React.TouchEvent) => { touchXRef.current = e.touches[0].clientX; };
+  const onTouchEnd = (e: React.TouchEvent) => {
+    if (touchXRef.current === null) return;
+    const dx = e.changedTouches[0].clientX - touchXRef.current;
+    touchXRef.current = null;
+    if (Math.abs(dx) < 50) return;
+    if (dx < 0) next(); else prev();
+  };
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === "ArrowRight") { e.preventDefault(); next(); }
+    else if (e.key === "ArrowLeft") { e.preventDefault(); prev(); }
+  };
+  return { idx: safe, next, prev, go, onTouchStart, onTouchEnd, onKeyDown };
+}
+
+function CarouselNav({ label, count, c }: { label: string; count: number; c: ReturnType<typeof useCarousel> }) {
+  return (
+    <div className="d-flex flex-wrap justify-content-between align-items-center mt-3 gap-2">
+      <button className="btn btn-outline-primary" onClick={c.prev} disabled={c.idx === 0} aria-label={`Previous ${label}`}>
+        ← Previous
+      </button>
+      <div className="d-flex gap-1 align-items-center" role="tablist" aria-label={`Choose ${label}`}>
+        {Array.from({ length: count }, (_, i) => (
+          <button key={i} className="carousel-dot" onClick={() => c.go(i)} aria-label={`${label} ${i + 1} of ${count}`} aria-current={i === c.idx ? "true" : undefined}>
+            <span className={`dot ${i === c.idx ? "active" : ""}`} />
+          </button>
+        ))}
+      </div>
+      <button className="btn btn-primary" onClick={c.next} disabled={c.idx >= count - 1} aria-label={`Next ${label}`}>
+        Next →
+      </button>
+    </div>
+  );
+}
+
+/* Small diagram per Learn lesson — a picture beats a paragraph. */
+function LessonVisual({ i }: { i: number }) {
+  const common = { width: "100%", height: 64, viewBox: "0 0 200 64", role: "img" as const, "aria-hidden": true };
+  switch (i % 8) {
+    case 0: // demand / supply zones
+      return (<svg {...common}><rect x="10" y="38" width="180" height="14" fill="rgba(22,163,74,0.25)" /><rect x="10" y="12" width="180" height="14" fill="rgba(220,38,38,0.25)" /><polyline points="10,52 60,52 60,30 110,30 110,18 190,18" fill="none" stroke="#2563eb" strokeWidth="2" /><text x="14" y="48" fontSize="9" fill="#16a34a">Demand zone</text><text x="14" y="22" fontSize="9" fill="#dc2626">Supply zone</text></svg>);
+    case 1: // break of structure
+      return (<svg {...common}><line x1="10" y1="26" x2="190" y2="26" stroke="#94a3b8" strokeDasharray="4 3" /><polyline points="10,50 70,50 70,34 130,34 130,14 190,14" fill="none" stroke="#16a34a" strokeWidth="2" /><text x="14" y="60" fontSize="9" fill="#64748b">Price breaks above the old high → buyers in control</text></svg>);
+    case 2: // risk : reward scale
+      return (<svg {...common}><line x1="20" y1="32" x2="180" y2="32" stroke="#94a3b8" strokeWidth="2" /><circle cx="100" cy="32" r="4" fill="#2563eb" /><rect x="30" y="20" width="34" height="24" rx="4" fill="rgba(220,38,38,0.2)" /><rect x="136" y="20" width="34" height="24" rx="4" fill="rgba(22,163,74,0.2)" /><text x="32" y="36" fontSize="10" fill="#dc2626">$1 risk</text><text x="138" y="36" fontSize="10" fill="#16a34a">$2.50</text></svg>);
+    case 3: // 1% slice
+      return (<svg {...common}><circle cx="100" cy="32" r="26" fill="none" stroke="#e2e8f0" strokeWidth="12" /><circle cx="100" cy="32" r="26" fill="none" stroke="#2563eb" strokeWidth="12" strokeDasharray="1.63 161.7" transform="rotate(-90 100 32)" /><text x="100" y="36" textAnchor="middle" fontSize="11" fontWeight="700" fill="#2563eb">1%</text><text x="140" y="36" fontSize="9" fill="#64748b">max risk / trade</text></svg>);
+    case 4: // walk-forward two years
+      return (<svg {...common}><rect x="30" y="18" width="60" height="30" rx="4" fill="rgba(37,99,235,0.25)" /><rect x="110" y="18" width="60" height="30" rx="4" fill="rgba(22,163,74,0.25)" /><text x="60" y="36" textAnchor="middle" fontSize="9" fill="#2563eb">Year 1: tune</text><text x="140" y="36" textAnchor="middle" fontSize="9" fill="#16a34a">Year 2: test</text></svg>);
+    case 5: // unlock timeline
+      return (<svg {...common}><line x1="10" y1="32" x2="190" y2="32" stroke="#94a3b8" strokeWidth="2" />{[40, 85, 130, 175].map((x) => (<circle key={x} cx={x} cy="32" r="6" fill="#d97706" />))}<text x="10" y="56" fontSize="9" fill="#64748b">Dec → Feb: float roughly doubles</text></svg>);
+    case 6: // chain links
+      return (<svg {...common}><rect x="20" y="20" width="60" height="24" rx="12" fill="none" stroke="#2563eb" strokeWidth="2" /><rect x="120" y="20" width="60" height="24" rx="12" fill="none" stroke="#16a34a" strokeWidth="2" /><line x1="80" y1="32" x2="120" y2="32" stroke="#2563eb" strokeWidth="2" /><text x="50" y="36" textAnchor="middle" fontSize="9" fill="#2563eb">AI leader</text><text x="150" y="36" textAnchor="middle" fontSize="9" fill="#16a34a">Energy</text></svg>);
+    default: // paper shield
+      return (<svg {...common}><path d="M100 8 L132 20 V36 C132 50 118 58 100 62 C82 58 68 50 68 36 V20 Z" fill="rgba(37,99,235,0.15)" stroke="#2563eb" strokeWidth="2" /><text x="100" y="40" textAnchor="middle" fontSize="11" fontWeight="700" fill="#2563eb">$100k</text><text x="100" y="54" textAnchor="middle" fontSize="8" fill="#64748b">virtual — no real money</text></svg>);
+  }
 }
 
 function ScoreBar({ v }: { v: number }) {
@@ -245,10 +321,11 @@ function VerdictBar({ pass, watch, fail }: { pass: number; watch: number; fail: 
 }
 
 type View =
-  | "top20" | "top500" | "signals" | "supply" | "chain" | "backtest"
+  | "home" | "top20" | "top500" | "signals" | "supply" | "chain" | "backtest"
   | "paper" | "portfolio" | "calendar" | "journal" | "robo" | "learn";
 
 const NAV: Array<{ id: View; label: string }> = [
+  { id: "home", label: "Home" },
   { id: "top20", label: "Top 20 Buy" },
   { id: "top500", label: "Top 500 Ranking" },
   { id: "signals", label: "Today's Buy Signals" },
@@ -278,7 +355,7 @@ const DEMO_HOLDINGS: Position[] = [
 
 export default function Home() {
   const [mounted, setMounted] = useState(false);
-  const [view, setView] = useState<View>("top20");
+  const [view, setView] = useState<View>("home");
   const [mode, setMode] = useState<Mode>("personal");
   const [theme, setTheme] = useState<"auto" | "light" | "dark">("auto");
   const [toasts, setToasts] = useState<ToastMsg[]>([]);
@@ -336,6 +413,9 @@ export default function Home() {
   const [jReason, setJReason] = useState("");
   const [jOutcome, setJOutcome] = useState("");
   const [jLesson, setJLesson] = useState("");
+  // One-thing-at-a-time carousels: Learn lessons + Backtest deep-dives.
+  const learnCarousel = useCarousel(LEARN_LESSONS.length);
+  const btCarousel = useCarousel(4);
 
   const stocks = useMemo(() => buildStocks(), []);
   const top20 = useMemo(() => stocks.slice(0, 20), [stocks]);
@@ -612,32 +692,40 @@ export default function Home() {
         </nav>
 
         <main className="container-fluid py-4 app-content">
-          <div className="hero p-4 mb-3">
-            <div className="d-flex flex-wrap justify-content-between align-items-start gap-3">
-              <div>
-                <h1 className="h2 mb-1">InvestEasy</h1>
-                <p className="mb-1">Free stock-analysis tool for your own investing — US + Canada, Top 500 ranked.</p>
-                <p className="mb-0 small">Bundled sample data as of {DATA_AS_OF}. Not live quotes — connect a live quote source for real-time prices. Paper-only: no broker, no live orders.</p>
+          {view === "home" && (
+            <section>
+              <div className="hero p-4 p-md-5 mb-3 text-center">
+                <h1 className="h2 mb-2">InvestEasy</h1>
+                <p className="lead mb-2">Ranked stock signals you can practise on — paper-only, never advice.</p>
+                <p className="mb-3">Start with today&apos;s Top 20 Buy list.</p>
+                <button className="btn btn-light btn-lg px-4 fw-bold" onClick={() => setView("top20")}>Get started →</button>
+                <p className="small mt-3 mb-0 opacity-75">Signals only — not advice. Paper trading only; no live orders, ever.</p>
               </div>
-              <div className="text-end small">{mode === "personal" ? "Personal (default): signals may reflect your holdings & watchlist." : "Shared: strictly impersonal — no tailoring to holdings or watchlist."}</div>
-            </div>
-          </div>
 
-          <div className="row g-3 mb-3">
-            <div className="col-md-4"><div className="card card-lift h-100"><div className="card-body"><h2 className="h6">Market regime</h2><Gauge pct={uptrendPct} label={regime.label} sub={regime.detail} /></div></div></div>
-            <div className="col-md-4"><div className="card card-lift h-100"><div className="card-body"><h2 className="h6">Paper account</h2><p className="mb-1 fw-bold">${accountValue.toLocaleString("en-CA", { maximumFractionDigits: 2 })} <small className="text-muted">(${(accountValue * FX_CAD_PER_USD).toLocaleString("en-CA", { maximumFractionDigits: 0 })} CAD at {FX_CAD_PER_USD})</small></p><p className="text-muted small mb-0">Cash ${cash.toLocaleString("en-CA", { maximumFractionDigits: 2 })} · Positions ${portfolioValue.toLocaleString("en-CA", { maximumFractionDigits: 2 })} · Virtual $100k start</p></div></div></div>
-            <div className="col-md-4"><div className="card card-lift h-100"><div className="card-body"><h2 className="h6">Today&apos;s signals</h2><p className="mb-1 fw-bold">{signals.length} buy signals from the Top 500</p>
-              <div className="progress mb-1" style={{ height: 10 }} role="img" aria-label={`${sigLinkageCounts.confirmed} chain-confirmed, ${sigLinkageCounts.armed} armed, ${sigLinkageCounts.none} standalone`}>
-                <div className="progress-bar bg-success" style={{ width: `${(sigLinkageCounts.confirmed / Math.max(1, signals.length)) * 100}%` }} />
-                <div className="progress-bar bg-warning" style={{ width: `${(sigLinkageCounts.armed / Math.max(1, signals.length)) * 100}%` }} />
-                <div className="progress-bar bg-secondary" style={{ width: `${(sigLinkageCounts.none / Math.max(1, signals.length)) * 100}%` }} />
+              <h2 className="h6 text-muted mt-4 mb-2">At a glance</h2>
+              <div className="row g-3 mb-3">
+                <div className="col-md-4"><div className="card card-lift h-100"><div className="card-body"><h2 className="h6">Market regime</h2><Gauge pct={uptrendPct} label={regime.label} sub={regime.detail} /></div></div></div>
+                <div className="col-md-4"><div className="card card-lift h-100"><div className="card-body"><h2 className="h6">Paper account</h2><p className="mb-1 fw-bold">${accountValue.toLocaleString("en-CA", { maximumFractionDigits: 2 })} <small className="text-muted">(${(accountValue * FX_CAD_PER_USD).toLocaleString("en-CA", { maximumFractionDigits: 0 })} CAD)</small></p><p className="text-muted small mb-2">Cash ${cash.toLocaleString("en-CA", { maximumFractionDigits: 2 })} · Virtual $100k start</p><button className="btn btn-sm btn-success" onClick={() => setView("paper")}>Open paper trading →</button></div></div></div>
+                <div className="col-md-4"><div className="card card-lift h-100"><div className="card-body"><h2 className="h6">Today&apos;s signals</h2><p className="mb-1 fw-bold">{signals.length} buy signals from the Top 500</p>
+                  <div className="progress mb-1" style={{ height: 10 }} role="img" aria-label={`${sigLinkageCounts.confirmed} chain-confirmed, ${sigLinkageCounts.armed} armed, ${sigLinkageCounts.none} standalone`}>
+                    <div className="progress-bar bg-success" style={{ width: `${(sigLinkageCounts.confirmed / Math.max(1, signals.length)) * 100}%` }} />
+                    <div className="progress-bar bg-warning" style={{ width: `${(sigLinkageCounts.armed / Math.max(1, signals.length)) * 100}%` }} />
+                    <div className="progress-bar bg-secondary" style={{ width: `${(sigLinkageCounts.none / Math.max(1, signals.length)) * 100}%` }} />
+                  </div>
+                  <p className="text-muted small mb-2"><span className="text-success">● {sigLinkageCounts.confirmed} chain-confirmed</span> · <span className="text-warning">● {sigLinkageCounts.armed} armed</span> · <span className="text-secondary">● {sigLinkageCounts.none} standalone</span></p>
+                  <button className="btn btn-sm btn-primary" onClick={() => setView("signals")}>See today&apos;s signals →</button></div></div></div>
               </div>
-              <p className="text-muted small mb-0"><span className="text-success">● {sigLinkageCounts.confirmed} chain-confirmed</span> · <span className="text-warning">● {sigLinkageCounts.armed} armed</span> · <span className="text-secondary">● {sigLinkageCounts.none} standalone</span>. Score ≥ 45 with a live long supply/demand setup.</p></div></div></div>
-          </div>
 
-          <div className="alert alert-info small">
-            <strong>Data honesty:</strong> daily bars cover only ~62 trading days (~3 months, Aug 28 – Nov 25, 2026) because the free quote source serves that much. The 2-year validation runs on real monthly bars (Nov 2024 – Nov 2026) with weekly bars for walk-forward. Both ranges are stated wherever they are used. A deeper daily data source is still needed for a true 2-year daily test.
-          </div>
+              <div className="alert alert-info small mb-0">
+                <strong>Data as of {DATA_AS_OF}.</strong> Sample data, not live quotes.
+                <details className="mt-1">
+                  <summary>Learn more</summary>
+                  <span>Daily bars cover only ~62 trading days (~3 months, Aug 28 – Nov 25, 2026) because the free quote source serves that much. The 2-year validation runs on real monthly bars (Nov 2024 – Nov 2026) with weekly bars for walk-forward. Both ranges are stated wherever they are used. A deeper daily data source is still needed for a true 2-year daily test.</span>
+                </details>
+              </div>
+              <Disclaimer />
+            </section>
+          )}
 
           {view === "top20" && (
             <section className="pt-3">
@@ -856,7 +944,11 @@ export default function Home() {
           {view === "chain" && (
             <section className="pt-3">
               <h2 className="h4">AI ↔ Energy Linkage &amp; Power-Chain Linked Triggers</h2>
-              <p className="text-muted">AI leaders: NVDA, AMD, AVGO, MSFT, GOOGL, AMZN, META (ANT in the cluster). Energy followers: XOM, CVX, COP, OXY, SLB + utilities. When a leader confirms, the chain arms the follower — the follower fires only on its own confirmation. If the leader fails, the chain cancels and says why. IBKR conditional orders and Fidelity contingent orders are one hand-set threshold on one order — this is a discovered linkage with confirmation, chain backtest and robo tilt, which none of the 16 assessed platforms pre-builds.</p>
+              <p className="text-muted">When an AI leader confirms, the chain arms the energy follower — the follower fires only on its own confirmation. If the leader fails, the chain cancels and says why.</p>
+              <details className="small text-muted mb-3">
+                <summary>Learn more — how this differs from broker conditional orders</summary>
+                <span>AI leaders: NVDA, AMD, AVGO, MSFT, GOOGL, AMZN, META (ANT in the cluster). Energy followers: XOM, CVX, COP, OXY, SLB + utilities. IBKR conditional orders and Fidelity contingent orders are one hand-set threshold on one order — this is a discovered linkage with confirmation, chain backtest and robo tilt, which none of the 16 assessed platforms pre-builds. TradingView multi-condition alerts are same-symbol only. None discovers the AI→energy linkage, pre-builds the chain, requires follower confirmation, backtests the chain, or tilts a robo on it.</span>
+              </details>
               <div className="row g-3">
                 {displayChains.map((c) => (
                   <div className="col-md-4" key={c.id}>
@@ -898,8 +990,8 @@ export default function Home() {
                   </div>
                 ))}
               </div>
-              <div className="alert alert-secondary mt-3 small">
-                <strong>Honest qualification:</strong> IBKR conditional orders (“buy AAPL if SPY drops 3%”) and Fidelity contingent orders exist, and TradingView multi-condition alerts are same-symbol only. None discovers the AI→energy linkage, pre-builds the chain, requires follower confirmation, backtests the chain, or tilts a robo on it.
+              <div className="alert alert-secondary mt-3 small mb-0">
+                <strong>Honest qualification:</strong> no assessed platform pre-builds this linkage — details in “Learn more” above.
               </div>
               <Disclaimer />
             </section>
@@ -978,11 +1070,11 @@ export default function Home() {
                 const tm = timeMachine(tmSymbol, tmDate, priceOf(tmSymbol));
                 const loop = closedLoop(btSymbol, priceOf(btSymbol));
                 const stress = dailyStress(btSymbol, priceOf(btSymbol));
-                return (
-                  <>
-                    <div className="row g-3 mb-3">
-                      <div className="col-md-6"><div className="card h-100"><div className="card-body">
-                        <h3 className="h6">Walk-forward — {btStrategy} on {btSymbol}</h3>
+                const btSteps: Array<{ title: string; el: React.ReactNode }> = [
+                  {
+                    title: `Walk-forward — ${btStrategy} on ${btSymbol}`,
+                    el: (
+                      <div>
                         <ExpectancyBars inR={wf.inSample.expectancyR} outR={wf.outSample.expectancyR} />
                         <p className="small mb-1">Tune year 1 (Nov 2024 – Oct 2025): expectancy <strong>{wf.inSample.expectancyR.toFixed(2)}R</strong>, return {wf.inSample.totalReturnPct}%.</p>
                         <p className="small mb-1">Test untouched year 2 (Nov 2025 – Nov 2026): expectancy <strong>{wf.outSample.expectancyR.toFixed(2)}R</strong>, return {wf.outSample.totalReturnPct}%.</p>
@@ -992,42 +1084,72 @@ export default function Home() {
                             ? `every trade in each year hit the −1R loss floor (${wf.inSample.trades} trades in year 1, ${wf.outSample.trades} in year 2), so the value is genuinely identical, not copied.`
                             : "the underlying figures coincide."} The years still differ in return ({wf.inSample.totalReturnPct}% vs {wf.outSample.totalReturnPct}%).</p>
                         )}
-                      </div></div></div>
-                      <div className="col-md-6"><div className="card h-100"><div className="card-body">
-                        <h3 className="h6">Daily stress test — {btSymbol}</h3>
+                      </div>
+                    ),
+                  },
+                  {
+                    title: `Daily stress test — ${btSymbol}`,
+                    el: (
+                      <div>
                         <p className="small mb-1">Bars pooled: <strong>{stress.bars} daily bars</strong> ({stress.window}). Worst single day: <strong>{stress.worstDayPct}%</strong>.</p>
                         <p className="small mb-0">{stress.note}</p>
-                      </div></div></div>
-                    </div>
-
-                    <div className="card mb-3"><div className="card-body">
-                      <h3 className="h6">Time machine — predict from a past date using ONLY data up to that date</h3>
-                      <div className="row g-2 align-items-end">
-                        <div className="col-md-3"><label className="form-label">Stock</label>
-                          <select className="form-select" value={tmSymbol} onChange={(e) => setTmSymbol(e.target.value)}>{BACKTEST_STOCKS.map((s) => <option key={s} value={s}>{s}</option>)}</select></div>
-                        <div className="col-md-3"><label className="form-label">As-of date</label>
-                          <input type="date" className="form-control" value={tmDate} min="2024-11-01" max="2026-11-25" onChange={(e) => setTmDate(e.target.value)} /></div>
-                        <div className="col-md-6"><p className="small text-muted mb-1">No look-ahead: the prediction uses only bars up to the as-of date, then is checked against what actually happened.</p></div>
                       </div>
-                      <p className="small mt-2 mb-1"><strong>Prediction at {tm.asOf} ({tmSymbol}):</strong> {tm.prediction} — predicted {tm.predictedMovePct}% over 3 months.</p>
-                      <p className="small mb-1">Actual: 1 month {tm.actual1m}% · 3 months {tm.actual3m}% · 6 months {tm.actual6m}%.</p>
-                      <p className="small mb-0">{tm.errorNote}</p>
-                      <p className="small text-muted mb-0 mt-2">Worked example pre-loaded: NVDA as of May 1, 2026 (6 months ago) — the same calculation above.</p>
-                    </div></div>
-
-                    <div className="card mb-3"><div className="card-body">
-                      <h3 className="h6">Closed-loop learning — {btSymbol} (auto-tune with overfitting rollback)</h3>
-                      <div className="table-responsive"><table className="table table-sm align-middle">
-                        <thead><tr><th>Iteration</th><th>Parameters</th><th>In-sample error</th><th>Out-of-sample error</th><th>Action</th></tr></thead>
-                        <tbody>
-                          {loop.map((r) => (
-                            <tr key={r.iteration}><td>{r.iteration}</td><td>{r.param}</td><td>{r.inSampleError}</td><td>{r.outSampleError}</td><td>{r.action}</td></tr>
-                          ))}
-                        </tbody>
-                      </table></div>
-                      <p className="small mb-0">In-sample and out-of-sample are shown separately. When out-of-sample error worsens, the change is rolled back — that is the overfitting guard.</p>
-                    </div></div>
-                  </>
+                    ),
+                  },
+                  {
+                    title: "Time machine — predict from a past date",
+                    el: (
+                      <div>
+                        <div className="row g-2 align-items-end">
+                          <div className="col-md-3"><label className="form-label">Stock</label>
+                            <select className="form-select" value={tmSymbol} onChange={(e) => setTmSymbol(e.target.value)}>{BACKTEST_STOCKS.map((s) => <option key={s} value={s}>{s}</option>)}</select></div>
+                          <div className="col-md-3"><label className="form-label">As-of date</label>
+                            <input type="date" className="form-control" value={tmDate} min="2024-11-01" max="2026-11-25" onChange={(e) => setTmDate(e.target.value)} /></div>
+                          <div className="col-md-6"><p className="small text-muted mb-1">No look-ahead: the prediction uses only bars up to the as-of date, then is checked against what actually happened.</p></div>
+                        </div>
+                        <p className="small mt-2 mb-1"><strong>Prediction at {tm.asOf} ({tmSymbol}):</strong> {tm.prediction} — predicted {tm.predictedMovePct}% over 3 months.</p>
+                        <p className="small mb-1">Actual: 1 month {tm.actual1m}% · 3 months {tm.actual3m}% · 6 months {tm.actual6m}%.</p>
+                        <p className="small mb-0">{tm.errorNote}</p>
+                        <p className="small text-muted mb-0 mt-2">Worked example pre-loaded: NVDA as of May 1, 2026 (6 months ago) — the same calculation above.</p>
+                      </div>
+                    ),
+                  },
+                  {
+                    title: `Closed-loop learning — ${btSymbol}`,
+                    el: (
+                      <div>
+                        <div className="table-responsive"><table className="table table-sm align-middle">
+                          <thead><tr><th>Iteration</th><th>Parameters</th><th>In-sample error</th><th>Out-of-sample error</th><th>Action</th></tr></thead>
+                          <tbody>
+                            {loop.map((r) => (
+                              <tr key={r.iteration}><td>{r.iteration}</td><td>{r.param}</td><td>{r.inSampleError}</td><td>{r.outSampleError}</td><td>{r.action}</td></tr>
+                            ))}
+                          </tbody>
+                        </table></div>
+                        <p className="small mb-0">In-sample and out-of-sample are shown separately. When out-of-sample error worsens, the change is rolled back — that is the overfitting guard.</p>
+                      </div>
+                    ),
+                  },
+                ];
+                return (
+                  <div className="card p-3 p-md-4 mb-3">
+                    <div className="d-flex justify-content-between align-items-center gap-2 flex-wrap">
+                      <h3 className="h6 mb-0">{btSteps[btCarousel.idx].title} — {btCarousel.idx + 1} of {btSteps.length}</h3>
+                      <span className="small text-muted">Swipe on mobile, or use Next →</span>
+                    </div>
+                    <div
+                      className="bt-carousel mt-3"
+                      onTouchStart={btCarousel.onTouchStart}
+                      onTouchEnd={btCarousel.onTouchEnd}
+                      tabIndex={0}
+                      onKeyDown={btCarousel.onKeyDown}
+                      aria-roledescription="carousel"
+                      aria-label={`Backtest step ${btCarousel.idx + 1} of ${btSteps.length}`}
+                    >
+                      {btSteps[btCarousel.idx].el}
+                    </div>
+                    <CarouselNav label="backtest step" count={btSteps.length} c={btCarousel} />
+                  </div>
                 );
               })()}
               <Disclaimer />
@@ -1168,7 +1290,19 @@ export default function Home() {
               <p className="text-muted">Includes ANT lock-up unlocks, sized as % of float — a supply event, not just a date.</p>
               <div className="card mb-3"><div className="card-body">
                 <h3 className="h6">Anthropic (ANT) lock-up unlocks — the live supply example</h3>
-                <p className="small text-muted">IPO $83; day-1 close $97.17. IPO was ~6% of fully diluted shares. The current float roughly doubles with the first four tranches (Dec–Feb), then rises ~70% more after the first earnings report.</p>
+                <p className="small text-muted mb-2">IPO $83; day-1 close $97.17. The first four tranches roughly double the float (Dec–Feb).</p>
+                <svg viewBox="0 0 320 92" className="w-100 mb-2" role="img" aria-label="ANT unlock sizes by date: 303, 303, 353, 353 million shares, then about 1.7 billion, then 3.0 billion">
+                  {[
+                    { d: "Dec 15", v: 303 }, { d: "Jan 5", v: 303 }, { d: "Jan 19", v: 353 },
+                    { d: "Feb 26", v: 353 }, { d: "~Feb", v: 1700 }, { d: "May 17", v: 3000 },
+                  ].map((u, i) => (
+                    <g key={u.d}>
+                      <rect x={10 + i * 52} y={70 - (u.v / 3000) * 56} width={40} height={(u.v / 3000) * 56} rx={3} fill="#d97706" />
+                      <text x={30 + i * 52} y={82} textAnchor="middle" fontSize="9" fill="var(--bs-secondary-color)">{u.d}</text>
+                      <text x={30 + i * 52} y={66 - (u.v / 3000) * 56} textAnchor="middle" fontSize="8" fill="var(--bs-secondary-color)">{u.v >= 1000 ? `${(u.v / 1000).toFixed(1)}B` : `${u.v}M`}</text>
+                    </g>
+                  ))}
+                </svg>
                 <ul className="mb-0 small">
                   {ANT_UNLOCKS.map((u) => <li key={u.date}><strong>{u.date} — {u.shares}:</strong> {u.note}</li>)}
                 </ul>
@@ -1250,11 +1384,25 @@ export default function Home() {
           {view === "learn" && (
             <section className="pt-3">
               <h2 className="h4">Learn Hub — plain-language lessons</h2>
-              <p className="text-muted">Varsity-style education, embedded beside the tool — not a separate course you never open.</p>
-              <div className="row g-3 mb-4">
-                {LEARN_LESSONS.map((l) => (
-                  <div className="col-md-6" key={l.title}><div className="card card-lift h-100"><div className="card-body"><h3 className="h6">{l.title}</h3><p className="small mb-0">{l.body}</p></div></div></div>
-                ))}
+              <p className="text-muted">One lesson at a time — swipe, use Next, or press →.</p>
+              <div className="card p-3 p-md-4 mb-4">
+                <div className="d-flex justify-content-between align-items-center gap-2 flex-wrap">
+                  <h3 className="h5 mb-0">{LEARN_LESSONS[learnCarousel.idx].title} — {learnCarousel.idx + 1} of {LEARN_LESSONS.length}</h3>
+                  <span className="small text-muted">Swipe on mobile, or use Next →</span>
+                </div>
+                <div
+                  className="learn-carousel mt-3"
+                  onTouchStart={learnCarousel.onTouchStart}
+                  onTouchEnd={learnCarousel.onTouchEnd}
+                  tabIndex={0}
+                  onKeyDown={learnCarousel.onKeyDown}
+                  aria-roledescription="carousel"
+                  aria-label={`Lesson ${learnCarousel.idx + 1} of ${LEARN_LESSONS.length}`}
+                >
+                  <LessonVisual i={learnCarousel.idx} />
+                  <p className="small mb-0 mt-2">{LEARN_LESSONS[learnCarousel.idx].body}</p>
+                </div>
+                <CarouselNav label="lesson" count={LEARN_LESSONS.length} c={learnCarousel} />
               </div>
               <h3 className="h5">Broker-fit guide — best of the best, by profile</h3>
               <p className="text-muted small">No broker is connected. Products stay broker-free and paper-only until you pick one.</p>
@@ -1277,8 +1425,8 @@ export default function Home() {
           )}
 
           <footer className="mt-4 pt-3 border-top small text-muted">
-            <p className="mb-1">InvestEasy v1.0 — free now; freemium layers later (tier flags in code, no billing in this build). Top 500 US+Canada universe · Supply &amp; demand (min R:R {MIN_RR_DEFAULT}) · Power-Chain linked triggers · Backtest + auto-tune · Paper trading ($100k virtual) · TFSA/RRSP tracking · ANT unlock calendar.</p>
-            <p className="mb-0">{DISCLAIMER}</p>
+            <p className="mb-1">InvestEasy v1.0 — free now; freemium later (no billing in this build). Top 500 US+Canada · Supply &amp; demand · Power-Chain · Backtest · Paper trading ($100k virtual) · TFSA/RRSP.</p>
+            <p className="mb-0">Signals only — not advice. Paper trading only; no live orders, ever.</p>
           </footer>
         </main>
       </div>
@@ -1377,3 +1525,4 @@ export default function Home() {
     </div>
   );
 }
+
