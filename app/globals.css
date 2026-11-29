@@ -3,13 +3,33 @@
   --bs-primary-rgb: 37, 99, 235;
 }
 
+/* Subtle market backdrop (background layer only — no layout, spacing or
+   structure changes). One faint, desaturated candlestick image under a soft
+   scrim, so text stays fully readable. The app shell, topbar and cards keep
+   their own solid surfaces; the image shows mainly in the page margins. */
 body {
-  background: #f6f8fb;
+  background-color: #f6f8fb;
+  background-image:
+    linear-gradient(rgba(246, 248, 251, 0.82), rgba(246, 248, 251, 0.88)),
+    url("/market-bg.jpg");
+  background-size: cover;
+  background-attachment: fixed;
+  background-position: center top;
+  background-repeat: no-repeat;
   color: #0f172a;
 }
 
 [data-bs-theme="dark"] body {
-  background: #0b1220;
+  background-color: #0b1220;
+  /* Heavy dark scrim in dark mode: the motif stays barely visible and can
+     never hurt readability. */
+  background-image:
+    linear-gradient(rgba(11, 18, 32, 0.93), rgba(11, 18, 32, 0.95)),
+    url("/market-bg.jpg");
+  background-size: cover;
+  background-attachment: fixed;
+  background-position: center top;
+  background-repeat: no-repeat;
   color: #e2e8f0;
 }
 
@@ -217,6 +237,8 @@ body, .card, .table, .btn, .nav-link, .sidebar-link, .form-control, .form-select
 
 /* Mobile: roomy tap targets, no horizontal overflow */
 @media (max-width: 767px) {
+  /* Fixed attachment repaints badly on mobile browsers; scroll instead. */
+  body, [data-bs-theme="dark"] body { background-attachment: scroll; }
   .app-content { padding-left: 0.75rem; padding-right: 0.75rem; }
   .hero { border-radius: 0.75rem; }
   .btn { min-height: 40px; }
@@ -234,6 +256,7 @@ body, .card, .table, .btn, .nav-link, .sidebar-link, .form-control, .form-select
   }
   body {
     background: #fff !important;
+    background-image: none !important;
     color: #000 !important;
   }
   .app-shell { display: block; }
