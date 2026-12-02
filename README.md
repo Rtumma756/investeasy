@@ -2,6 +2,14 @@
 
 Free personal stock-analysis tool for US + Canadian stocks. A facilitator tool — signals with their rule basis shown, never advice. Paper-only: no broker is connected and no live order is ever placed.
 
+## Which app is which
+
+- **InvestEasy (this app) — US + Canada.** Top 500 US + Canada stocks (NYSE, Nasdaq, TSX), Top 20 Buy ranking, supply & demand zones, Power-Chain linked triggers, backtesting, $100k paper trading, TFSA/RRSP tracking.
+- **IndiaInvest — India only.** NSE NIFTY 50/500 and BSE stocks, ranked signals, paper trading in ₹. No US or Canadian stocks.
+- **Strategy Lab (Pilotfolio) — strategies.** Six AI-model strategies, leaderboard, 2-year History Lab. For testing strategies, not picking single stocks.
+
+InvestEasy's signature is Top 20 Buy + supply & demand: every signal shows its zone, its break-of-structure confirmation, and entry / stop / target at R:R 2.5:1.
+
 ## What it does
 
 - **Top 500 US+Canada ranked** — composite score (momentum 30%, value 20%, quality 20%, supply/demand setup 30%), Top 20 Buy home view

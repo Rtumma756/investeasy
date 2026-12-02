@@ -3,9 +3,9 @@ import "bootstrap/dist/css/bootstrap.min.css";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "InvestEasy — Stock Analysis (Paper Trading)",
+  title: "InvestEasy — US & Canada Stock Signals (Paper Trading)",
   description:
-    "Free personal stock-analysis tool for US + Canadian stocks. Top 500 ranking, supply & demand, Power-Chain linked triggers, backtesting, paper trading. A facilitator tool — signals only, never advice, paper-only.",
+    "Free personal stock-analysis tool for US + Canadian stocks: Top 20 Buy ranking, supply & demand zones, Power-Chain linked triggers, backtesting, paper trading. India-only investing lives in IndiaInvest; strategy backtests live in Strategy Lab (Pilotfolio). A facilitator tool — signals only, never advice, paper-only.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

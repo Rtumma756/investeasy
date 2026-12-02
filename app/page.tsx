@@ -797,7 +797,7 @@ export default function Home() {
     <div className="app-shell">
       <aside className="app-sidebar no-print" aria-label="Main navigation">
         <div className="sidebar-brand">InvestEasy</div>
-        <p className="sidebar-tag small text-muted">Free stock-analysis tool · Paper-only</p>
+        <p className="sidebar-tag small text-muted">US + Canada · Top 500 · Paper-only</p>
         <nav className="d-flex flex-column gap-1">
           {NAV.map((n) => (
             <button key={n.id} className={`sidebar-link ${view === n.id ? "active" : ""}`} onClick={() => setView(n.id)} aria-current={view === n.id ? "page" : undefined}>
@@ -816,6 +816,7 @@ export default function Home() {
           <div className="d-flex align-items-center gap-2 flex-wrap">
             <strong className="d-lg-none me-1">InvestEasy</strong>
             <span className="badge bg-success d-none d-md-inline">Paper-only</span>
+            <span className="badge bg-primary d-none d-md-inline">US + Canada</span>
             <span className="text-muted small d-none d-md-inline">Data as of {DATA_AS_OF}</span>
             <div className="ms-auto d-flex align-items-center gap-2">
               <button className="btn btn-sm btn-outline-secondary" onClick={cycleTheme} aria-label="Cycle colour theme" title="Cycle theme: Auto → Light → Dark">
@@ -843,10 +844,24 @@ export default function Home() {
               <div className="mobile-photo-band" role="img" aria-label="Investor checking stock charts on a monitor" />
               <div className="hero p-4 p-md-5 mb-3 text-center">
                 <h1 className="h2 mb-2">InvestEasy</h1>
-                <p className="lead mb-2">Ranked stock signals you can practise on — paper-only, never advice.</p>
-                <p className="mb-3">Start with today&apos;s Top 20 Buy list.</p>
+                <p className="lead mb-2">US &amp; Canada stocks, ranked — Top 20 Buy + supply &amp; demand. Practise on paper, never advice.</p>
+                <p className="mb-3">NYSE, Nasdaq &amp; TSX — 500 stocks. No Indian stocks here: those live in <a className="text-white fw-bold" href="https://indiainvest.vercel.app/" target="_blank" rel="noreferrer">IndiaInvest</a>. No strategy lab here either: that&apos;s <a className="text-white fw-bold" href="https://pilotfolio.vercel.app/" target="_blank" rel="noreferrer">Strategy Lab (Pilotfolio)</a>.</p>
                 <button className="btn btn-light btn-lg px-4 fw-bold" onClick={() => setView("top20")}>Get started →</button>
                 <p className="small mt-3 mb-0 opacity-75">Signals only — not advice. Paper trading only; no live orders, ever.</p>
+              </div>
+
+              <h2 className="h6 text-muted mt-4 mb-2">How it works — 3 steps</h2>
+              <div className="row g-3 mb-3">
+                <div className="col-md-4"><div className="card card-lift h-100"><div className="card-body"><p className="h4 mb-1">1</p><h3 className="h6">See the Top 20 Buy</h3><p className="text-muted small mb-2">The best of the US + Canada Top 500, ranked by one composite score.</p><button className="btn btn-sm btn-primary" onClick={() => setView("top20")}>Top 20 Buy →</button></div></div></div>
+                <div className="col-md-4"><div className="card card-lift h-100"><div className="card-body"><p className="h4 mb-1">2</p><h3 className="h6">Check the signal</h3><p className="text-muted small mb-2">Demand zone, break of structure, entry / stop / target at R:R 2.5:1 — the rule basis is shown.</p><button className="btn btn-sm btn-primary" onClick={() => setView("signals")}>Today&apos;s signals →</button></div></div></div>
+                <div className="col-md-4"><div className="card card-lift h-100"><div className="card-body"><p className="h4 mb-1">3</p><h3 className="h6">Practise it — paper only</h3><p className="text-muted small mb-2">Virtual $100k. No broker, no live order, ever. Judge the idea on its paper record.</p><button className="btn btn-sm btn-success" onClick={() => setView("paper")}>Paper trading →</button></div></div></div>
+              </div>
+
+              <h2 className="h6 text-muted mt-4 mb-2">Which app is which</h2>
+              <div className="row g-3 mb-3">
+                <div className="col-md-4"><div className="card h-100 border-primary"><div className="card-body"><h3 className="h6">InvestEasy — you are here</h3><p className="text-muted small mb-0">US + Canada stocks. Signature: Top 20 Buy + supply &amp; demand zones, Power-Chain triggers, $100k paper trading, TFSA/RRSP tracking.</p></div></div></div>
+                <div className="col-md-4"><div className="card h-100"><div className="card-body"><h3 className="h6">IndiaInvest — India only</h3><p className="text-muted small mb-2">NSE NIFTY 50/500 and BSE stocks, ranked signals, paper trading in ₹. No US or Canadian stocks.</p><a className="btn btn-sm btn-outline-secondary" href="https://indiainvest.vercel.app/" target="_blank" rel="noreferrer">Open IndiaInvest →</a></div></div></div>
+                <div className="col-md-4"><div className="card h-100"><div className="card-body"><h3 className="h6">Strategy Lab — strategies</h3><p className="text-muted small mb-2">Pilotfolio: six AI-model strategies, leaderboard, 2-year History Lab. For testing strategies, not picking single stocks.</p><a className="btn btn-sm btn-outline-secondary" href="https://pilotfolio.vercel.app/" target="_blank" rel="noreferrer">Open Strategy Lab →</a></div></div></div>
               </div>
 
               <h2 className="h6 text-muted mt-4 mb-2">At a glance</h2>
@@ -876,8 +891,8 @@ export default function Home() {
 
           {view === "top20" && (
             <section className="pt-3">
-              <h2 className="h4">Top 20 Buy — ranked from the Top 500</h2>
-              <p className="text-muted">Composite score = momentum 30% + value 20% + quality 20% + supply/demand setup 30%. {mode === "personal" ? "★ marks your holdings, ☆ your watchlist." : "Shared mode: holdings and watchlist are hidden."} Click a column heading to sort.</p>
+              <h2 className="h4">Top 20 Buy — US &amp; Canada, ranked from the Top 500</h2>
+              <p className="text-muted">The head of the US + Canada ranking — NYSE, Nasdaq &amp; TSX only. Indian stocks are not in this universe; they live in <a href="https://indiainvest.vercel.app/" target="_blank" rel="noreferrer">IndiaInvest</a>. Composite score = momentum 30% + value 20% + quality 20% + supply/demand setup 30%. {mode === "personal" ? "★ marks your holdings, ☆ your watchlist." : "Shared mode: holdings and watchlist are hidden."} Click a column heading to sort.</p>
               <div className="row g-2 mb-3">
                 <div className="col-md-6"><input className="form-control" type="search" placeholder="Search symbol, name or sector…" value={topSearch} onChange={(e) => setTopSearch(e.target.value)} aria-label="Search the Top 20" /></div>
                 <div className="col-md-3">
@@ -923,8 +938,8 @@ export default function Home() {
 
           {view === "top500" && (
             <section className="pt-3">
-              <h2 className="h4">Top 500 Ranking — the full universe</h2>
-              <p className="text-muted">All 500 US + Canada stocks, ranked by the same composite score as the Top 20 (momentum 30% + value 20% + quality 20% + supply/demand setup 30%). Search finds any symbol — try AAPL. Click a column heading to sort; 50 rows per page.</p>
+              <h2 className="h4">Top 500 Ranking — the full US + Canada universe</h2>
+              <p className="text-muted">All 500 US + Canada stocks, ranked by the same composite score as the Top 20 (momentum 30% + value 20% + quality 20% + supply/demand setup 30%). No NSE/BSE names — India is covered by <a href="https://indiainvest.vercel.app/" target="_blank" rel="noreferrer">IndiaInvest</a>. Search finds any symbol — try AAPL. Click a column heading to sort; 50 rows per page.</p>
               <div className="row g-2 mb-3">
                 <div className="col-md-6"><input className="form-control" type="search" placeholder="Search symbol, name or sector…" value={top500Search} onChange={(e) => { setTop500Search(e.target.value); setTop500Page(0); }} aria-label="Search the Top 500" /></div>
                 <div className="col-md-6 d-flex align-items-center"><span className="small text-muted">{top500Sort.sorted.length} of 500 shown · Page {top500PageSafe + 1} of {top500PageCount}</span></div>
@@ -971,10 +986,10 @@ export default function Home() {
           {view === "signals" && (
             <section className="pt-3">
               <div className="d-flex justify-content-between align-items-center flex-wrap gap-2">
-                <h2 className="h4 mb-0">Today&apos;s Buy Signals</h2>
+                <h2 className="h4 mb-0">Today&apos;s Buy Signals — US &amp; Canada</h2>
                 <button className="btn btn-primary btn-sm" onClick={() => { setRecomputedAt(new Date().toLocaleString("en-CA", { timeZone: "America/Toronto" }).replace(/\.$/, "")); pushToast("Signals recomputed from the latest daily refresh.", "info"); }}>Recompute now</button>
               </div>
-              <p className="text-muted">As of {DATA_AS_OF} · computed from the bundled sample, not a live feed{recomputedAt ? ` · recomputed ${recomputedAt}` : ""}. Score ≥ 45, in a BOS-confirmed demand zone, and the long supply/demand setup must still pass on recompute. Signals only — no live orders.</p>
+              <p className="text-muted">US + Canada only — NYSE, Nasdaq &amp; TSX. As of {DATA_AS_OF} · computed from the bundled sample, not a live feed{recomputedAt ? ` · recomputed ${recomputedAt}` : ""}. Score ≥ 45, in a BOS-confirmed demand zone, and the long supply/demand setup must still pass on recompute. Signals only — no live orders.</p>
               <div className="row g-2 mb-3">
                 <div className="col-md-6"><input className="form-control" type="search" placeholder="Search signals by symbol…" value={sigSearch} onChange={(e) => setSigSearch(e.target.value)} aria-label="Search buy signals" /></div>
                 <div className="col-md-6 d-flex align-items-center"><span className="small text-muted">{filteredSignals.length} of {signals.length} signals shown</span></div>
@@ -1018,8 +1033,8 @@ export default function Home() {
 
           {view === "supply" && (
             <section className="pt-3">
-              <h2 className="h4">Supply &amp; Demand Module</h2>
-              <p className="text-muted">BOS-validated swings, pre-impulse-candle zones. Default minimum R:R {MIN_RR_DEFAULT}. Zones are trusted only after a break of structure confirms them.</p>
+              <h2 className="h4">Supply &amp; Demand Module — the InvestEasy signature</h2>
+              <p className="text-muted">BOS-validated swings, pre-impulse-candle zones. Default minimum R:R {MIN_RR_DEFAULT}. Zones are trusted only after a break of structure confirms them. This zone engine is what the Top 20 Buy ranking and today&apos;s signals are built on.</p>
               <div className="row g-3">
                 <div className="col-md-6">
                   <div className="card"><div className="card-body">
