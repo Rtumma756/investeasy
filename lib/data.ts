@@ -1,4 +1,10 @@
 import type { Bar, CalendarEvent, Stock } from "./types";
+// Shared investing engine (vendored from Rtumma756/shared, @shared/investing
+// v0.1.0): the PRNG/hash, composite score and zone label below used to be
+// local copies identical to IndiaInvest's. InvestEasy's own zone derivation
+// (window low/high + BOS gate) stays here — it is a different method from
+// the shared impulse-based computeZones.
+import { compositeScore, hashSeed, seededRand, zoneLabel } from "@shared/investing";
 
 /**
  * Bundled sample data, as of Nov 25, 2026.
@@ -11,27 +17,6 @@ import type { Bar, CalendarEvent, Stock } from "./types";
 export const DATA_AS_OF = "Nov 25, 2026";
 export const FX_CAD_PER_USD = 1.4247;
 export const PAPER_START_CASH = 100000;
-
-/** Deterministic PRNG (mulberry32) so the bundled sample is stable. */
-export function seededRand(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a |= 0;
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-export function hashSeed(s: string): number {
-  let h = 2166136261;
-  for (let i = 0; i < s.length; i++) {
-    h ^= s.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  return h >>> 0;
-}
 
 /** 500-symbol US + Canada universe, grouped by sector. */
 const TECH_US = ["AAPL","MSFT","NVDA","GOOGL","GOOG","AMZN","META","AMD","AVGO","CRM","ORCL","ADBE","INTC","CSCO","IBM","QCOM","TXN","AMAT","LRCX","MU","KLAC","SNPS","CDNS","INTU","NOW","PLTR","APP","ACN","CTSH","ANSS","KEYS","CDW","EPAM","GLOB","TDY","TER","ZBRA","FTNT","PANW","CRWD","NET","DDOG","MDB","SNOW","AI","SOUN","ARM","SMCI","DELL","HPQ","WDC","STX","NTAP","JNPR","AKAM","FFIV"];
@@ -140,7 +125,7 @@ export function deriveZones(symbol: string, price: number): {
   const demandHigh = Math.round(minLow * 1.04 * 100) / 100;
   const supplyLow = Math.round(maxHigh * 0.96 * 100) / 100;
   const supplyHigh = Math.round(maxHigh * 100) / 100;
-  const zone: Stock["zone"] = price <= demandHigh ? "demand" : price >= supplyLow ? "supply" : "mid";
+  const zone: Stock["zone"] = zoneLabel(price, demandHigh, supplyLow);
   let priorHigh = -Infinity;
   for (let i = 0; i < lowIdx; i++) priorHigh = Math.max(priorHigh, bars[i].high);
   let maxCloseAfterLow = -Infinity;
@@ -163,7 +148,7 @@ export function buildStocks(): Stock[] {
     const value = Math.round(rand() * 100);
     const quality = Math.round(rand() * 100);
     const sdSetup = Math.round(rand() * 100);
-    const score = Math.round(momentum * 0.3 + value * 0.2 + quality * 0.2 + sdSetup * 0.3);
+    const score = compositeScore(momentum, value, quality, sdSetup);
     const prevClose = Math.round(price * (1 - (rand() - 0.5) * 0.04) * 100) / 100;
     const { demandLow, demandHigh, supplyLow, supplyHigh, zone, bosConfirmed } = deriveZones(u.symbol, price);
     return {

@@ -16,6 +16,9 @@
     "paths": {
       "@/*": [
         "./*"
+      ],
+      "@shared/*": [
+        "./lib/@shared/*/src"
       ]
     },
     "plugins": [

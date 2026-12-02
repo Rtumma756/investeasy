@@ -10,6 +10,10 @@ Free personal stock-analysis tool for US + Canadian stocks. A facilitator tool �
 
 InvestEasy's signature is Top 20 Buy + supply & demand: every signal shows its zone, its break-of-structure confirmation, and entry / stop / target at R:R 2.5:1.
 
+## Shared investing engine
+
+Scoring, zone labels, R:R levels, regime labels, the deterministic PRNG/hash, and the SMA/RSI/ATR indicators live in one place: `@shared/investing` (source of truth `Rtumma756/shared`, vendored here at `lib/@shared/investing/` via `node scripts/sync.mjs ~/workspace/investeasy investing`, version stamped in `VERSION.json`). InvestEasy consumes it for its ranking, signals, and regime. Deliberately NOT unified: InvestEasy's window-low zone derivation + BOS gate, IndiaInvest's quote/fundamentals scoring + index linkage, and Pilotfolio's strategy-rule backtests are genuinely different methods and stay in their apps — IndiaInvest and Pilotfolio still carry their own live copies of the shared pieces, and migrating them onto `@shared/investing` is follow-up work.
+
 ## What it does
 
 - **Top 500 US+Canada ranked** — composite score (momentum 30%, value 20%, quality 20%, supply/demand setup 30%), Top 20 Buy home view

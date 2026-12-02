@@ -1,22 +1,31 @@
-import { dailyBars, monthlyBars, seededRand, hashSeed } from "./data";
+import { dailyBars, monthlyBars } from "./data";
 import type { BacktestResult, Bar, PowerChain, Signal, Stock } from "./types";
+// Shared investing engine (vendored from Rtumma756/shared, @shared/investing
+// v0.1.0): R:R levels, regime labels and the min-R:R / risk constants used
+// to be local copies identical to IndiaInvest's. Re-exported here so
+// existing imports (e.g. MIN_RR_DEFAULT in app/page.tsx) keep working.
+// App-specific logic stays here: the Power-Chain, robo tilts, loss-limit
+// check, time machine and closed-loop learner are InvestEasy-only.
+import { MAX_RISK_PER_TRADE_PCT, MIN_RR_DEFAULT, hashSeed, regimeLabel, rrLevels, seededRand } from "@shared/investing";
 
-export const MIN_RR_DEFAULT = 2.5;
-export const MAX_RISK_PER_TRADE_PCT = 1.0;
+export { MAX_RISK_PER_TRADE_PCT, MIN_RR_DEFAULT };
 export const PAPER_CASH = 100000;
 
-/** Market regime from the universe: breadth + trend of the top names. */
+/** Market regime from the universe: breadth + trend of the top names.
+ * The label decision is the shared one (same thresholds as IndiaInvest);
+ * the detail sentence is InvestEasy's own wording. */
 export function computeRegime(stocks: Stock[]): { label: string; detail: string } {
   const up = stocks.filter((s) => s.trend === "up").length;
   const breadth = up / stocks.length;
   const avgScore = stocks.reduce((a, s) => a + s.score, 0) / stocks.length;
-  if (breadth > 0.55 && avgScore >= 55) {
-    return { label: "Risk-on — trending up", detail: `${Math.round(breadth * 100)}% of the universe is in an uptrend; average composite score ${avgScore.toFixed(0)}. Full position sizing allowed.` };
+  const label = regimeLabel(breadth, avgScore);
+  if (label === "Risk-on — trending up") {
+    return { label, detail: `${Math.round(breadth * 100)}% of the universe is in an uptrend; average composite score ${avgScore.toFixed(0)}. Full position sizing allowed.` };
   }
-  if (breadth < 0.4 || avgScore < 45) {
-    return { label: "Risk-off — defensive", detail: `Only ${Math.round(breadth * 100)}% of the universe is in an uptrend; average score ${avgScore.toFixed(0)}. Halve position sizes; demand-zone longs only.` };
+  if (label === "Risk-off — defensive") {
+    return { label, detail: `Only ${Math.round(breadth * 100)}% of the universe is in an uptrend; average score ${avgScore.toFixed(0)}. Halve position sizes; demand-zone longs only.` };
   }
-  return { label: "Mixed / choppy", detail: `${Math.round(breadth * 100)}% of the universe is in an uptrend; average score ${avgScore.toFixed(0)}. Standard sizing; require BOS confirmation.` };
+  return { label, detail: `${Math.round(breadth * 100)}% of the universe is in an uptrend; average score ${avgScore.toFixed(0)}. Standard sizing; require BOS confirmation.` };
 }
 
 /** Today's buy signals: score >= 45 AND in a BOS-confirmed demand zone, trend not down.
@@ -30,11 +39,9 @@ export function todaysSignals(stocks: Stock[], regimeLabel: string): Signal[] {
     .filter((s) => s.score >= 45 && s.zone === "demand" && s.trend !== "down" && s.bosConfirmed)
     .slice(0, 40)
     .map((s, i) => {
-      const entry = Math.round(s.price * 100) / 100;
-      const stop = Math.round(s.demandLow * 0.985 * 100) / 100;
-      const risk = entry - stop;
-      const target = Math.round((entry + risk * MIN_RR_DEFAULT) * 100) / 100;
-      const rr = Math.round(((target - entry) / risk) * 10) / 10;
+      // Entry / stop / target come from the shared R:R levels (same math
+      // as IndiaInvest's todaysSignals). R:R is exactly 2.5:1 by construction.
+      const { entry, stop, target, rr } = rrLevels(s.price, s.demandLow, MIN_RR_DEFAULT);
       const isAi = aiLeaders.includes(s.symbol);
       const isEnergy = energyFollowers.includes(s.symbol);
       const linkage: Signal["linkage"] = isAi ? "confirmed" : isEnergy ? "armed" : "none";

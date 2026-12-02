@@ -1034,7 +1034,7 @@ export default function Home() {
           {view === "supply" && (
             <section className="pt-3">
               <h2 className="h4">Supply &amp; Demand Module — the InvestEasy signature</h2>
-              <p className="text-muted">BOS-validated swings, pre-impulse-candle zones. Default minimum R:R {MIN_RR_DEFAULT}. Zones are trusted only after a break of structure confirms them. This zone engine is what the Top 20 Buy ranking and today&apos;s signals are built on.</p>
+              <p className="text-muted">BOS-validated swings, pre-impulse-candle zones. Default minimum R:R {MIN_RR_DEFAULT}. Zones are trusted only after a break of structure confirms them. This zone engine is what the Top 20 Buy ranking and today&apos;s signals are built on. Scoring, zone labels and R:R levels now run on the shared @shared/investing engine (v0.1.0) — the same math IndiaInvest is built on, in one place.</p>
               <div className="row g-3">
                 <div className="col-md-6">
                   <div className="card"><div className="card-body">
