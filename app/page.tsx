@@ -974,7 +974,7 @@ export default function Home() {
                 <h2 className="h4 mb-0">Today&apos;s Buy Signals</h2>
                 <button className="btn btn-primary btn-sm" onClick={() => { setRecomputedAt(new Date().toLocaleString("en-CA", { timeZone: "America/Toronto" }).replace(/\.$/, "")); pushToast("Signals recomputed from the latest daily refresh.", "info"); }}>Recompute now</button>
               </div>
-              <p className="text-muted">As of {DATA_AS_OF} (latest daily refresh){recomputedAt ? ` · recomputed ${recomputedAt}` : ""}. Score ≥ 45, and the long supply/demand setup must still pass on recompute. Signals only — no live orders.</p>
+              <p className="text-muted">As of {DATA_AS_OF} · computed from the bundled sample, not a live feed{recomputedAt ? ` · recomputed ${recomputedAt}` : ""}. Score ≥ 45, in a BOS-confirmed demand zone, and the long supply/demand setup must still pass on recompute. Signals only — no live orders.</p>
               <div className="row g-2 mb-3">
                 <div className="col-md-6"><input className="form-control" type="search" placeholder="Search signals by symbol…" value={sigSearch} onChange={(e) => setSigSearch(e.target.value)} aria-label="Search buy signals" /></div>
                 <div className="col-md-6 d-flex align-items-center"><span className="small text-muted">{filteredSignals.length} of {signals.length} signals shown</span></div>

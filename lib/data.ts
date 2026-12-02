@@ -107,6 +107,53 @@ const HEADLINE_PRICE: Record<string, number> = {
   SBUX: 86.4, MCD: 302.5, BA: 214.7, CAT: 612.3, GE: 312.8, GS: 648.9, BAC: 52.4, "BRK-B": 498.2,
 };
 
+/**
+ * Zones from the stock's own daily bars (Aug 28 – Nov 25, 2026, ~62 bars).
+ *
+ * The old code anchored the zones to the CURRENT price (demand 3–6% below
+ * price, supply 4–7% above), so price could never sit inside either zone
+ * and every stock read "mid" — todaysSignals() always returned [].
+ * Zones are price areas from the stock's own history, so they come from
+ * the bars: demand = the window low (+4% zone width, per
+ * SD_DEFAULT_CONFIG.demandZoneWidthPct), supply = the window high (−4%).
+ * A stock is "in demand" only when its price has pulled back to its own
+ * recent low.
+ *
+ * bosConfirmed — break of structure, the app's own requirement
+ * (SD_DEFAULT_CONFIG.bosRequired; the "Mixed / choppy" regime requires BOS
+ * confirmation): after the window low, price must (a) break above the
+ * highest high seen BEFORE the low (the prior swing high) and (b) rally at
+ * least impulseMinPct (2%) above the top of the demand zone. A fresh low
+ * with no rally behind it is not a confirmed zone — it is just a new low.
+ */
+export function deriveZones(symbol: string, price: number): {
+  demandLow: number; demandHigh: number; supplyLow: number; supplyHigh: number;
+  zone: Stock["zone"]; bosConfirmed: boolean;
+} {
+  const bars = dailyBars(symbol, price, 62);
+  let minLow = Infinity, maxHigh = -Infinity, lowIdx = -1;
+  bars.forEach((b, i) => {
+    if (b.low < minLow) { minLow = b.low; lowIdx = i; }
+    if (b.high > maxHigh) maxHigh = b.high;
+  });
+  const demandLow = Math.round(minLow * 100) / 100;
+  const demandHigh = Math.round(minLow * 1.04 * 100) / 100;
+  const supplyLow = Math.round(maxHigh * 0.96 * 100) / 100;
+  const supplyHigh = Math.round(maxHigh * 100) / 100;
+  const zone: Stock["zone"] = price <= demandHigh ? "demand" : price >= supplyLow ? "supply" : "mid";
+  let priorHigh = -Infinity;
+  for (let i = 0; i < lowIdx; i++) priorHigh = Math.max(priorHigh, bars[i].high);
+  let maxCloseAfterLow = -Infinity;
+  let brokePriorHigh = false;
+  for (let i = lowIdx + 1; i < bars.length; i++) {
+    maxCloseAfterLow = Math.max(maxCloseAfterLow, bars[i].close);
+    if (bars[i].close > priorHigh) brokePriorHigh = true;
+  }
+  const bosConfirmed =
+    lowIdx > 0 && lowIdx < bars.length - 1 && brokePriorHigh && maxCloseAfterLow >= demandHigh * 1.02;
+  return { demandLow, demandHigh, supplyLow, supplyHigh, zone, bosConfirmed };
+}
+
 /** Build the full ranked stock list deterministically from the universe. */
 export function buildStocks(): Stock[] {
   return UNIVERSE.map((u) => {
@@ -118,11 +165,7 @@ export function buildStocks(): Stock[] {
     const sdSetup = Math.round(rand() * 100);
     const score = Math.round(momentum * 0.3 + value * 0.2 + quality * 0.2 + sdSetup * 0.3);
     const prevClose = Math.round(price * (1 - (rand() - 0.5) * 0.04) * 100) / 100;
-    const demandLow = Math.round(price * (0.9 + rand() * 0.04) * 100) / 100;
-    const demandHigh = Math.round(price * (0.94 + rand() * 0.03) * 100) / 100;
-    const supplyLow = Math.round(price * (1.04 + rand() * 0.03) * 100) / 100;
-    const supplyHigh = Math.round(price * (1.08 + rand() * 0.04) * 100) / 100;
-    const zone: Stock["zone"] = price <= demandHigh ? "demand" : price >= supplyLow ? "supply" : "mid";
+    const { demandLow, demandHigh, supplyLow, supplyHigh, zone, bosConfirmed } = deriveZones(u.symbol, price);
     return {
       symbol: u.symbol,
       name: NAME_MAP[u.symbol] ?? `${u.symbol} — ${u.sector}`,
@@ -140,6 +183,7 @@ export function buildStocks(): Stock[] {
       supplyLow,
       supplyHigh,
       zone,
+      bosConfirmed,
       rsi: Math.round(25 + rand() * 50),
       trend: rand() > 0.55 ? "up" : rand() > 0.3 ? "flat" : "down",
       beta: Math.round((0.5 + rand() * 1.2) * 100) / 100,

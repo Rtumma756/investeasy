@@ -18,6 +18,8 @@ export interface Stock {
   supplyLow: number;
   supplyHigh: number;
   zone: "demand" | "supply" | "mid";
+  /** Break of structure confirmed from the stock's own daily bars (see deriveZones in data.ts). */
+  bosConfirmed: boolean;
   rsi: number;
   trend: "up" | "down" | "flat";
   beta: number;

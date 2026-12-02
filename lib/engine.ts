@@ -19,12 +19,15 @@ export function computeRegime(stocks: Stock[]): { label: string; detail: string 
   return { label: "Mixed / choppy", detail: `${Math.round(breadth * 100)}% of the universe is in an uptrend; average score ${avgScore.toFixed(0)}. Standard sizing; require BOS confirmation.` };
 }
 
-/** Today's buy signals: score >= 45 AND a live long supply/demand setup that still passes on recompute. */
+/** Today's buy signals: score >= 45 AND in a BOS-confirmed demand zone, trend not down.
+ * Zones come from each stock's own daily bars (see deriveZones in data.ts);
+ * the BOS gate is the app's own requirement (bosRequired; the Mixed / choppy
+ * regime requires BOS confirmation). R:R is exactly 2.5:1 by construction. */
 export function todaysSignals(stocks: Stock[], regimeLabel: string): Signal[] {
   const aiLeaders = ["NVDA", "AMZN", "MSFT"];
   const energyFollowers = ["XOM", "CVX", "COP", "OXY", "SLB", "NEE"];
   return stocks
-    .filter((s) => s.score >= 45 && s.zone === "demand" && s.trend !== "down")
+    .filter((s) => s.score >= 45 && s.zone === "demand" && s.trend !== "down" && s.bosConfirmed)
     .slice(0, 40)
     .map((s, i) => {
       const entry = Math.round(s.price * 100) / 100;
