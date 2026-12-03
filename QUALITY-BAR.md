@@ -1,0 +1,174 @@
+# InvestEasy quality bar — the good aspects, kept
+
+This file is the permanent record of what is good about InvestEasy and must
+never be lost to a new fix. Every item is covered by the regression suite
+(`tests/smoke.sh` + `tests/QUALITY-BAR-checklist.md`), and no fix or update
+ships unless the suite is green.
+Last updated: Dec 3, 2026.
+
+Live: https://investeasy-sigma.vercel.app
+Repo: `~/workspace/investeasy` (see "Which checkout is live" below).
+Built Nov 28, 2026. Free tool for his own investing — US + Canada stocks.
+
+## Standing rules (never drop)
+
+1. **Free now, freemium later — no billing.** No paywall, no paid tier, no
+   API keys, no secrets, no environment variables needed (README, Deploy).
+   A future freemium step is a decision for him, not something a fix may
+   introduce quietly.
+2. **Facilitator tool, never investment advice.** Signals show their rule
+   basis; nothing is a recommendation to buy or sell. The short disclaimer
+   ("Signals only — not advice. Paper trading only; no live orders, ever.")
+   stays on every view, with the full text behind "Learn more".
+3. **Paper-only, always.** No broker is connected and no live order is ever
+   placed. The $100,000 account is virtual.
+4. **Data honesty, on screen.** Bundled data is sample data as of
+   Nov 25, 2026 — not live quotes — and the page says so. The ~62 daily
+   bars (~3 months) limit is stated wherever daily bars are used; the
+   2-year validation runs on real monthly bars Nov 2024–Nov 2026. Sample
+   figures must never be presented as live quotes, and a fix must never
+   remove or soften the as-of / sample disclosure.
+5. **Loss-limit honesty.** Failures are shown, not hidden: mean reversion
+   fails at −0.58R; the 12% per-trade stop caps a single trade, NOT the
+   portfolio (Growth Momentum drew down −26.87% via re-entries — shown in
+   the Stress view). A fix must never hide a failing strategy or imply a
+   per-trade stop is a portfolio cap.
+6. **The 20–30% profit goal is aspiration, not a guarantee.** Never worded
+   as a promise or an expected return.
+7. **US + Canada only.** No Indian stocks here — those live in IndiaInvest.
+   No strategy lab here — that is Pilotfolio. The "Which app is which"
+   section stays, so the three apps are never confused.
+8. **Genie is Talk-only.** Voice, no typing: no text input, no typed
+   messages, no chips, no persisted chat history. Talk turns live in
+   memory only and are wiped when the session ends. (User direction
+   Nov 29, 2026; `components/Genie.tsx` header.)
+9. **ANT unlock dates stay honest.** The 4th-tranche date conflicts
+   (Feb 26, 2027 vs Feb 2, 2027 in some sources) stays flagged as
+   unconfirmed until checked against the 424B4 — never silently pick one.
+
+## Proven-good aspects (with evidence)
+
+1. **Top 500 US + Canada ranked, Top 20 Buy on the home view.**
+   Composite score: momentum 30%, value 20%, quality 20%, supply/demand
+   setup 30%. First test Nov 29, 2026 (2:06–2:10 a.m. EST, fresh tab):
+   all 20 composite scores verified against the stated weights. UAT
+   Dec 2 evening: Top 20 20/20 pass.
+2. **Today's Buy Signals — 17 signals.** Score ≥ 45 with a live long
+   supply/demand setup, entry / stop / target at R:R 2.5:1, linkage state,
+   regime, plain-language reason, "as of" stamp. UAT Dec 2 evening:
+   17 signals R:R 2.5:1 pass. Live fetch Dec 3, 9:03 p.m. UTC: "17 buy
+   signals from the Top 500 — 0 chain-confirmed · 2 armed ·
+   15 standalone".
+3. **Supply & demand module.** BOS-validated swings, pre-impulse-candle
+   zones, min R:R 2.5 default, JSON config import/export
+   (`PriceAction_SupplyDemand_v1`). UAT Dec 2 evening: S&D 20 zones pass.
+4. **Backtesting + auto-tune, honestly computed.** 2-year backtest per
+   stock on monthly bars Nov 2024–Nov 2026; walk-forward (tune year 1,
+   test untouched year 2) with independent draws per year; time-machine
+   test with no look-ahead; closed-loop learning with overfitting
+   rollback; strategy-health panel. UAT Dec 2 evening: backtest
+   10 pass, 0 fail. (Walk-forward years were byte-identical copies on
+   Nov 29 — found in the first test, fixed the same day; the suite now
+   guards that the two years differ.)
+5. **Loss-limit verification is demonstrable.** 1% risk per trade; worst
+   case in the verification table is a META short at −$242.88 = 0.24% of
+   the $100k paper account. (README + `lossLimitCheck()` in
+   `lib/engine.ts`.)
+6. **Paper trading works and persists.** Virtual $100k, fractional
+   shares, historical replay, GTT-style standing triggers (up to 1 year,
+   OCO target+stop), basket orders with total cost up front. First test
+   Nov 29: AAPL paper buy ($1,000 TFSA at $262.30 = 3.8124 shares,
+   cash $100,000 → $99,000) persisted after reload. UAT Dec 2 evening:
+   paper trading pass.
+7. **TFSA / RRSP tracking.** Portfolio tracking across TFSA / RRSP /
+   non-registered / IRA, CAD totals at live FX (live: $100,000 =
+   $142,470 CAD). UAT Dec 2 evening: TFSA/RRSP pass.
+8. **Earnings calendar with ANT unlocks.** Dec 15, 2026: 303M;
+   Jan 5, 2027: 303M; Jan 19, 2027: 353M; Feb 26, 2027: 353M — sized
+   as % of float, with the 4th-tranche date conflict flagged (see
+   standing rule 9). First test Nov 29: ANT unlocks listed.
+9. **Power-Chain linked triggers.** AI leader confirms → arm follower →
+   follower confirms or chain cancels with reason. First test Nov 29:
+   linkage works (leader confirms / fails simulation present).
+10. **Five Nov 29 number errors found and fixed, final check passed.**
+    (a) Buy ticket showed NVDA's $186.40 price on a CSCO $305.75 ticket
+    — both dropdowns now list the full 500. (b) Walk-forward years were
+    copied, not computed independently. (c) Robo "Tilt now" summed to
+    95% with reasons contradicting the numbers — cash is now the
+    residual, so tilts always sum to 100%, and reasons are written from
+    the same numbers shown. (d) Portfolio console report was $1,000
+    short of its own table (excluded the AAPL paper position). (e) No
+    browsable Top 500 ranking existed. Each is a regression item below.
+11. **3-step "How it works" on the landing.** See the Top 20 Buy →
+    Check the signal → Practise it, paper only. Live fetch Dec 3
+    confirms it renders. (Standing 3-step pattern for all builds.)
+12. **Genie Talk-only live.** Gemini Live first (ephemeral token from
+    `/api/genie-live-token`, key never reaches the browser), Web Speech
+    fallback, panel always names the active path in plain words.
+    Answers are grounded in this app's own data and curation
+    (`lib/genie.ts`). Voice quality on his phone is NOT yet confirmed —
+    see phone-test items.
+
+## Known artefacts and open items (not bugs to fix silently)
+
+1. **SQ demand zone duplicates CARR supply zone exactly.** UAT Dec 2
+   evening: sample-data artefact, disclosed, not a logic error. Do not
+   "fix" by hand-editing sample data without his call.
+2. **R:R uniformly 2.5:1 everywhere.** UAT Dec 2 observation — a
+   consequence of the fixed minimum, not a bug. Recorded so a future
+   "all R:R identical" report is not treated as new.
+3. **Zone / Signals history — READ BEFORE TOUCHING `lib/data.ts`.**
+   The old code anchored demand/supply zones to the CURRENT price
+   (demand 3–6% below, supply 4–7% above), so price could never sit
+   inside either zone and every stock read "mid" — `todaysSignals()`
+   then always returned `[]` and the Signals page was permanently
+   empty. This repo now derives zones from each stock's own daily bars
+   (window low/high + BOS gate, `deriveZones()` in `lib/data.ts`,
+   commit d084585), and the live site shows 17 signals — the page is
+   NOT empty live (verified Dec 3, 9:03 p.m. UTC). The regression suite
+   guards the fixed behaviour: Today's signals count must stay above 0.
+   Whether that fix went live with his explicit call or ahead of it is
+   still NOT confirmed from the record — confirm with him before
+   treating the fix as approved history. Push verified Dec 3, 9:06 p.m.
+   UTC: local main d4b0d7d == origin/main HEAD, so the fix is on GitHub
+   main and the live site serves it. Do not revert it
+   silently, and do not re-apply it elsewhere.
+4. **India / NIFTY coverage is out of scope.** Deferred to phase 2; that
+   coverage became IndiaInvest, a separate product. Zerodha research
+   Nov 27–28: he holds PAN + NRE/NRO, so the Kite Connect NRI route is
+   open for a future phase 2b — a decision for him, not a fix.
+5. **390px mobile sweep — outcome not on record.** The Dec 2 evening
+   390px sweep covered InvestEasy too and was still running at the
+   last note; no pass/fail is recorded. Mobile fit is NOT claimed as
+   proven-good here — it is a phone-test item.
+
+## Which checkout is live
+
+`~/workspace/investeasy` is the live repo. Both local checkouts point at
+the same GitHub remote (`Rtumma756/investeasy`), but only this one
+matches the live site: its `lib/data.ts` derives zones from daily bars
+(commit d084585) and wires the shared `@shared/investing` engine
+(commit d4b0d7d), and the live site shows 17 buy signals with the
+"Which app is which" differentiation copy. The sibling checkout
+`~/workspace/investeasy-vercel` is STALE at commit 807cc89 — its
+`lib/data.ts` still has the always-"mid" zone code, so a deploy from it
+would empty the Signals page again. Do not use it as a deploy source,
+do not edit both, and do not push from it. (No `.vercel` linkage exists
+in either checkout; Vercel deploys from GitHub `main` per the README.)
+
+## Process rule (user, Dec 3)
+
+New fixes must never compromise the basics. Regression test cases run
+after EACH fix or any update to hold the good aspects above. The suite
+is the gate: no ship without green.
+
+- Automated: `bash tests/smoke.sh [BASE_URL]` (default
+  https://investeasy-sigma.vercel.app) — homepage 200, signals count
+  above 0, data-as-of + sample disclosure, disclaimer, Top 20, regime,
+  paper account, US+Canada-only copy. Must exit 0.
+- Manual: `tests/QUALITY-BAR-checklist.md` — the browser click-through
+  for every item the smoke script cannot see (paper trade persists,
+  robo tilts sum to 100, walk-forward years differ, backtest verdicts,
+  Genie Talk-only behaviour), plus the phone-test items.
+- Phone-only items (his device, never claimed verified here): Genie
+  voice quality, 390px mobile fit, paper-trade flow on his phone.

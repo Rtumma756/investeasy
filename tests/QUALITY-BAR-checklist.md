@@ -1,0 +1,114 @@
+# InvestEasy regression checklist — run after EVERY fix or update
+
+Gate (QUALITY-BAR.md, "Process rule"): no fix or update ships unless
+**both** the automated smoke script and this checklist are green.
+
+- `bash tests/smoke.sh [BASE_URL]` — automated, run first. Must exit 0.
+- This file — live-browser click-through, run second. Check each box only
+  on the live (or preview) URL you actually opened, and note the URL +
+  date next to any failure.
+- Items marked **PHONE** can only be verified on his own phone. Never
+  mark them verified from a desktop browser run.
+
+Live: https://investeasy-sigma.vercel.app
+Last full pass: UAT Dec 2, 2026 evening (all six checks pass — Top 20,
+17 signals, S&D, paper trading, TFSA/RRSP, backtest). Re-run this list
+after any change; do not assume the Dec 2 pass still holds.
+
+## Automated (smoke.sh)
+
+| # | Check | Covered by |
+|---|-------|------------|
+| A1 | Homepage HTTP 200 | smoke.sh |
+| A2 | Today's signals count > 0 (was 17 on Dec 2 + Dec 3 live fetch) — guards the `deriveZones` zone fix | smoke.sh |
+| A3 | "Data as of Nov 25, 2026." + "Sample data, not live quotes." + "~62 trading days" all on the page | smoke.sh |
+| A4 | Disclaimer "Signals only — not advice. Paper trading only; no live orders, ever." on the page | smoke.sh |
+| A5 | Top 20 Buy, Market regime, Virtual $100k paper account render | smoke.sh |
+| A6 | "No Indian stocks here" + "Which app is which" + "How it works — 3 steps" render | smoke.sh |
+
+## Browser (live click-through)
+
+### Ranking & signals
+- [ ] **B1 — Top 20 Buy is 20 rows, ranked.** Composite scores shown; spot-check
+  one row against the stated weights (momentum 30%, value 20%, quality 20%,
+  S&D setup 30%). All 20 verified Nov 29, 2026.
+- [ ] **B2 — Today's Buy Signals lists signals (expect 17 on current sample
+  data).** Each shows score, demand zone, entry / stop / target at R:R 2.5:1,
+  linkage state, regime, plain-language reason, "as of" stamp. If the list
+  is empty, STOP — the zone regression is back (see QUALITY-BAR.md,
+  open item 3); do not ship.
+- [ ] **B3 — Buy ticket price is correct.** Open a buy ticket for a stock
+  ranked outside the top 60 (e.g. CSCO, ranked 145th on Nov 29) and confirm
+  the price line matches the ticket's own stock, not another stock's price.
+  (Nov 29 bug: CSCO ticket showed NVDA's $186.40.)
+- [ ] **B4 — Full Top 500 is browsable**, not just the Top 20; the buy-ticket
+  dropdown lists the full 500. (Nov 29 gap, fixed same day.)
+
+### Supply & demand, linkage, backtest
+- [ ] **B5 — S&D module shows zones (expect 20 on current data).** Zones are
+  BOS-validated; config import/export round-trips
+  `PriceAction_SupplyDemand_v1` with min R:R 2.5.
+- [ ] **B6 — SQ demand zone vs CARR supply zone.** Note the values: they were
+  exactly duplicated on Dec 2 (sample-data artefact). If they differ now,
+  say so in the report — do not silently "fix" sample data.
+- [ ] **B7 — Power-Chain states are reachable.** Leader-confirmed, armed,
+  and cancelled chains each show their reason (NVDA→XOM/NEE confirmed,
+  MSFT→CVX/COP armed, AMZN→OXY/SLB cancelled on current data).
+- [ ] **B8 — Walk-forward years genuinely differ.** Open the walk-forward view
+  for a stock: Year 1 (Nov 2024–Oct 2025) and Year 2 (Nov 2025–Nov 2026)
+  figures must NOT be byte-identical copies of the full-period row.
+  (Nov 29 bug: identical copies; fixed with independent per-year draws.)
+- [ ] **B9 — Backtest verdicts honest.** Mean reversion shows its failing
+  expectancy (−0.58R) rather than hiding it; Growth Momentum's −26.87%
+  drawdown is visible in the Stress view with the "stop caps one trade,
+  not the portfolio" caveat.
+- [ ] **B10 — Loss-limit table.** Worst case META short −$242.88 = 0.24% of
+  the $100k account, within the 1% per-trade limit.
+
+### Paper trading & portfolio
+- [ ] **B11 — Paper buy persists across reload.** Buy a small paper position
+  (Nov 29 proof: AAPL $1,000 TFSA at $262.30 = 3.8124 shares, cash
+  $100,000 → $99,000), reload, confirm the position and cash are still there.
+- [ ] **B12 — Portfolio report adds up.** The console report's holdings value
+  must equal the sum of its own table rows, including any paper position.
+  (Nov 29 bug: report was exactly $1,000 short — the AAPL position excluded.)
+- [ ] **B13 — TFSA / RRSP / non-registered / IRA buckets render**, with CAD
+  totals at live FX.
+- [ ] **B14 — Robo "Tilt now" sums to 100%.** Cash is the residual; reasons
+  must match the numbers and the regime shown (e.g. no "trimming the sleeve"
+  while the tilt rose, no "risk-on" reason while the regime says
+  "Mixed / choppy"). (Nov 29 bug: summed to 95% with contradicting reasons.)
+- [ ] **B15 — Calendar shows ANT unlocks** (Dec 15, 2026: 303M; Jan 5, 2027:
+  303M; Jan 19, 2027: 353M; Feb 26, 2027: 353M) with the 4th-tranche date
+  conflict (Feb 26 vs Feb 2) still flagged as unconfirmed.
+
+### Genie, scope, honesty copy
+- [ ] **B16 — Genie is Talk-only.** Open Genie: voice session UI only — no
+  text input box, no typed messages, no chips, no chat history. Closing the
+  session leaves no persisted conversation (check: reopening starts fresh).
+- [ ] **B17 — No billing / paywall anywhere.** No price, no checkout, no
+  "upgrade" prompt. (Free now, freemium later — his decision.)
+- [ ] **B18 — Disclaimer on every view.** Short line on each view; full text
+  behind "Learn more". 20–30% profit goal, if shown, is worded as
+  aspiration, never a guarantee.
+
+## Phone only (his device — never claim verified from desktop)
+
+- [ ] **P1 — Genie voice quality.** Talk to Genie on his phone: answers
+  grounded in the app's own data, voice path named in plain words
+  ("Live voice (Gemini)" / "Browser voice"). No phone confirmation on
+  record as of Dec 3, 2026.
+- [ ] **P2 — 390px mobile fit.** Open the live site on his phone: no
+  horizontal overflow on the home view, Top 20, signals, paper trading,
+  and backtest views. (Dec 2 390px sweep covered InvestEasy but its
+  outcome was never recorded.)
+- [ ] **P3 — Paper-trade flow on his phone.** Place a paper buy end to end
+  on the phone and confirm it persists after reload.
+
+## If anything fails
+
+1. Note the failing check, the URL, and the date in the fix report.
+2. Fix only the failing item; re-run `bash tests/smoke.sh` AND the
+   affected checklist section.
+3. Never drop a standing rule to make a check pass — if a rule and a fix
+   conflict, stop and ask him.
