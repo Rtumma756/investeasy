@@ -965,7 +965,7 @@ export default function Home() {
                       {topSort.sorted.map((s) => (
                         <tr key={s.symbol}>
                           <td>{top20.indexOf(s) + 1}</td>
-                          <td><button type="button" className="btn btn-link p-0 fw-bold" onClick={() => openStock(s.symbol, "top20")} title={`View ${s.symbol} details`}>{s.symbol}</button> <span className="text-muted small">{s.name}</span><br /><span className="badge bg-light text-dark">{s.sector} · {s.country}</span></td>
+                          <td><button type="button" className="btn btn-link p-0 fw-bold" onClick={() => openStock(s.symbol, "top20")} aria-label={`View ${s.symbol} details`} title={`View ${s.symbol} details`}>{s.symbol}</button> <span className="text-muted small">{s.name}</span><br /><span className="badge bg-light text-dark">{s.sector} · {s.country}</span></td>
                           <td>${s.price.toFixed(2)}<br /><span className={s.price >= s.prevClose ? "text-success small" : "text-danger small"}>{s.price >= s.prevClose ? "▲" : "▼"} vs prev close</span></td>
                           <td style={{ minWidth: 130 }}><strong>{s.score}</strong><ScoreBar v={s.score} /><span className="small text-muted">M{s.momentum} · V{s.value} · Q{s.quality} · S&amp;D{s.sdSetup}</span></td>
                           <td><ZoneBadge zone={s.zone} /><br /><span className="small text-muted">D ${s.demandLow}–${s.demandHigh}</span></td>
@@ -1008,7 +1008,7 @@ export default function Home() {
                         {top500PageRows.map((s) => (
                           <tr key={s.symbol}>
                             <td>{stocks.indexOf(s) + 1}</td>
-                            <td><button type="button" className="btn btn-link p-0 fw-bold" onClick={() => openStock(s.symbol, "top500")} title={`View ${s.symbol} details`}>{s.symbol}</button> <span className="text-muted small">{s.name}</span><br /><span className="badge bg-light text-dark">{s.sector} · {s.country}</span></td>
+                            <td><button type="button" className="btn btn-link p-0 fw-bold" onClick={() => openStock(s.symbol, "top500")} aria-label={`View ${s.symbol} details`} title={`View ${s.symbol} details`}>{s.symbol}</button> <span className="text-muted small">{s.name}</span><br /><span className="badge bg-light text-dark">{s.sector} · {s.country}</span></td>
                             <td>${s.price.toFixed(2)}<br /><span className={s.price >= s.prevClose ? "text-success small" : "text-danger small"}>{s.price >= s.prevClose ? "▲" : "▼"} vs prev close</span></td>
                             <td style={{ minWidth: 130 }}><strong>{s.score}</strong><ScoreBar v={s.score} /><span className="small text-muted">M{s.momentum} · V{s.value} · Q{s.quality} · S&amp;D{s.sdSetup}</span></td>
                             <td><ZoneBadge zone={s.zone} /><br /><span className="small text-muted">D ${s.demandLow}–${s.demandHigh}</span></td>
@@ -1059,7 +1059,7 @@ export default function Home() {
                     <div className="card card-lift h-100">
                       <div className="card-body">
                         <div className="d-flex justify-content-between">
-                          <h3 className="h5 mb-1"><button type="button" className="btn btn-link p-0 fw-bold text-decoration-none" style={{ fontSize: "inherit", lineHeight: "inherit" }} onClick={() => openStock(s.symbol, "signals")} title={`View ${s.symbol} details`}>{s.symbol}</button> <small className="text-muted">${s.price.toFixed(2)}</small></h3>
+                          <h3 className="h5 mb-1"><button type="button" className="btn btn-link p-0 fw-bold text-decoration-none" style={{ fontSize: "inherit", lineHeight: "inherit" }} onClick={() => openStock(s.symbol, "signals")} aria-label={`View ${s.symbol} details`} title={`View ${s.symbol} details`}>{s.symbol}</button> <small className="text-muted">${s.price.toFixed(2)}</small></h3>
                           <span className="badge bg-primary">Score {s.score}</span>
                         </div>
                         <p className="small mb-1">Momentum {s.scoreBreakdown.momentum} · Value {s.scoreBreakdown.value} · Quality {s.scoreBreakdown.quality} · S&amp;D {s.scoreBreakdown.sdSetup}</p>
@@ -1141,7 +1141,7 @@ export default function Home() {
                     <tbody>
                       {sdSort.sorted.map((s) => (
                         <tr key={s.symbol}>
-                          <td><button type="button" className="btn btn-link p-0 fw-bold" onClick={() => openStock(s.symbol, "supply")} title={`View ${s.symbol} details`}>{s.symbol}</button></td>
+                          <td><button type="button" className="btn btn-link p-0 fw-bold" onClick={() => openStock(s.symbol, "supply")} aria-label={`View ${s.symbol} details`} title={`View ${s.symbol} details`}>{s.symbol}</button></td>
                           <td>${s.price.toFixed(2)}</td>
                           <td>${s.demandLow} – ${s.demandHigh}</td>
                           <td>${s.supplyLow} – ${s.supplyHigh}</td>
