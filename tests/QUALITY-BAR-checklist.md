@@ -18,8 +18,9 @@ Live: https://investeasy-sigma.vercel.app
 Last full pass: UAT Dec 2, 2026 evening (all six checks pass — Top 20,
 17 signals, S&D, paper trading, TFSA/RRSP, backtest). Benchmark fix
 round Dec 5, 2026: render audit green at 390px + 1280px (headless
-Chromium, local prod build), smoke 13/13, zones green (19 signals).
-Live re-run after deploy — update this line then.
+Chromium, local prod build AND live deployment
+dpl_Fb3WV858x6M7abow2PnSPDouS7mA), smoke 13/13, zones green
+(19 signals), both locally and live.
 Re-run this list after any change; do not assume the Dec 2 pass still holds.
 
 ## Automated (smoke.sh)

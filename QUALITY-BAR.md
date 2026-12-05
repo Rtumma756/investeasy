@@ -160,9 +160,9 @@ Built Nov 28, 2026. Free tool for his own investing — US + Canada stocks.
     now sets 100%; (i) views swapped instantly — now a 0.25s fade-in
     (disabled for reduced motion); (j) favicon.ico 404'd on every load
     — `app/icon.svg` added. Render audit green at 390px + 1280px
-    locally (13/13 views + XOM/BA detail, 0 page errors); live re-run
-    after deploy (see deployment note below). Smoke 13/13, zones green
-    (19 signals) locally.
+    locally (13/13 views + XOM/BA detail, 0 page errors) and live
+    after deploy (deployment dpl_Fb3WV858x6M7abow2PnSPDouS7mA);
+    smoke 13/13, zones green (19 signals) locally and live.
 
 ## Known artefacts and open items (not bugs to fix silently)
 
