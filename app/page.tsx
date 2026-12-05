@@ -162,6 +162,39 @@ function ZoneBadge({ zone }: { zone: Stock["zone"] }) {
   return <span className="badge bg-secondary">Mid-range</span>;
 }
 
+/* Price position across the two zones: demand (green) — mid band (grey) —
+   supply (red), with a marker at the price. The two zones never overlap
+   (see deriveZones in lib/data.ts), so the mid band is always ≥10% of the
+   window range. */
+function ZoneLadder({ s }: { s: Stock }) {
+  const span = s.supplyHigh - s.demandLow || 1;
+  const pct = (v: number) => `${(v / span) * 100}%`;
+  const pricePos = Math.min(92, Math.max(8, ((s.price - s.demandLow) / span) * 100));
+  const positionText =
+    s.price <= s.demandHigh
+      ? `Price $${s.price.toFixed(2)} is inside the demand zone.`
+      : s.price >= s.supplyLow
+        ? `Price $${s.price.toFixed(2)} is inside the supply zone.`
+        : `Price $${s.price.toFixed(2)} sits $${(s.price - s.demandHigh).toFixed(2)} above the demand zone and $${(s.supplyLow - s.price).toFixed(2)} below the supply zone.`;
+  return (
+    <div>
+      <div className="position-relative mb-1" style={{ height: 22 }}>
+        <span className="badge bg-dark position-absolute" style={{ left: `${pricePos}%`, transform: "translateX(-50%)" }}>▼ ${s.price.toFixed(2)}</span>
+      </div>
+      <div className="d-flex" style={{ height: 14 }} role="img" aria-label={`Demand zone $${s.demandLow} to $${s.demandHigh}, supply zone $${s.supplyLow} to $${s.supplyHigh}, price $${s.price.toFixed(2)}`}>
+        <div className="bg-success" style={{ width: pct(s.demandHigh - s.demandLow) }} />
+        <div className="bg-secondary opacity-25" style={{ width: pct(s.supplyLow - s.demandHigh) }} />
+        <div className="bg-danger" style={{ width: pct(s.supplyHigh - s.supplyLow) }} />
+      </div>
+      <div className="d-flex justify-content-between small text-muted">
+        <span>Demand ${s.demandLow}–${s.demandHigh}</span>
+        <span>Supply ${s.supplyLow}–${s.supplyHigh}</span>
+      </div>
+      <p className="small text-muted mt-2 mb-0">{positionText}</p>
+    </div>
+  );
+}
+
 /* ---------------- Toasts ---------------- */
 
 interface ToastMsg { id: number; msg: string; kind: "success" | "info" | "danger"; }
@@ -439,7 +472,7 @@ function VerdictBar({ pass, watch, fail }: { pass: number; watch: number; fail: 
 
 type View =
   | "home" | "top20" | "top500" | "signals" | "supply" | "chain" | "backtest"
-  | "paper" | "portfolio" | "calendar" | "journal" | "robo" | "learn";
+  | "paper" | "portfolio" | "calendar" | "journal" | "robo" | "learn" | "stock";
 
 const NAV: Array<{ id: View; label: string }> = [
   { id: "home", label: "Home" },
@@ -516,6 +549,10 @@ export default function Home() {
   const [top500Page, setTop500Page] = useState(0);
   const [sigSearch, setSigSearch] = useState("");
   const [sdSearch, setSdSearch] = useState("");
+  // Stock detail view: opened by clicking a symbol anywhere; detailFrom is
+  // where Back returns to.
+  const [detailSymbol, setDetailSymbol] = useState<string | null>(null);
+  const [detailFrom, setDetailFrom] = useState<View>("home");
   const [calKind, setCalKind] = useState("all");
   const [calImpact, setCalImpact] = useState("all");
   const [jSearch, setJSearch] = useState("");
@@ -645,6 +682,12 @@ export default function Home() {
     });
   }
 
+  function openStock(symbol: string, from: View) {
+    setDetailSymbol(symbol);
+    setDetailFrom(from);
+    setView("stock");
+  }
+
   const heldSymbols = new Set(holdings.map((h) => h.symbol));
   const replayBars = useMemo(() => monthlyBars(replaySymbol, priceOf(replaySymbol)), [replaySymbol, stocks]);
   const replayBar = replayBars[Math.min(replayIdx, replayBars.length - 1)];
@@ -699,8 +742,18 @@ export default function Home() {
     none: signals.filter((s) => s.linkage === "none" || s.linkage === "cancelled").length,
   };
 
-  // Sortable rows for the remaining tables (hooks must stay at top level).
-  const sdRows = top20.filter((s) => !sdSearch.trim() || s.symbol.toLowerCase().includes(sdSearch.trim().toLowerCase()));
+  // S&D search covers the whole 500-stock universe, not just the Top 20:
+  // with an empty search the table shows the Top 20 (as before); typing
+  // searches all 500 by symbol, name or sector. (Dec 4 bug: the search
+  // only filtered the Top 20, so MSFT, CVX and XOM returned "No zones
+  // match" even though their zones exist.)
+  const sdQuery = sdSearch.trim().toLowerCase();
+  const sdRows = (sdQuery ? stocks : top20).filter((s) => !sdQuery || s.symbol.toLowerCase().includes(sdQuery) || s.name.toLowerCase().includes(sdQuery) || s.sector.toLowerCase().includes(sdQuery));
+  // Stock detail view: the stock the user clicked, its live signal (if any),
+  // and the label Back returns to.
+  const detailStock = detailSymbol ? stocks.find((s) => s.symbol === detailSymbol) ?? null : null;
+  const detailSignal = detailSymbol ? signals.find((g) => g.symbol === detailSymbol) ?? null : null;
+  const detailFromLabel = NAV.find((n) => n.id === detailFrom)?.label ?? "Home";
   const sdSort = useSortable(sdRows, "sdSetup", -1, {
     symbol: (s) => s.symbol,
     price: (s) => s.price,
@@ -892,7 +945,7 @@ export default function Home() {
           {view === "top20" && (
             <section className="pt-3">
               <h2 className="h4">Top 20 Buy — US &amp; Canada, ranked from the Top 500</h2>
-              <p className="text-muted">The head of the US + Canada ranking — NYSE, Nasdaq &amp; TSX only. Indian stocks are not in this universe; they live in <a href="https://indiainvest.vercel.app/" target="_blank" rel="noreferrer">IndiaInvest</a>. Composite score = momentum 30% + value 20% + quality 20% + supply/demand setup 30%. {mode === "personal" ? "★ marks your holdings, ☆ your watchlist." : "Shared mode: holdings and watchlist are hidden."} Click a column heading to sort.</p>
+              <p className="text-muted">The head of the US + Canada ranking — NYSE, Nasdaq &amp; TSX only. Indian stocks are not in this universe; they live in <a href="https://indiainvest.vercel.app/" target="_blank" rel="noreferrer">IndiaInvest</a>. Composite score = momentum 30% + value 20% + quality 20% + supply/demand setup 30%. {mode === "personal" ? "★ marks your holdings, ☆ your watchlist." : "Shared mode: holdings and watchlist are hidden."} Click a column heading to sort; click a symbol to open its detail view.</p>
               <div className="row g-2 mb-3">
                 <div className="col-md-6"><input className="form-control" type="search" placeholder="Search symbol, name or sector…" value={topSearch} onChange={(e) => setTopSearch(e.target.value)} aria-label="Search the Top 20" /></div>
                 <div className="col-md-3">
@@ -912,7 +965,7 @@ export default function Home() {
                       {topSort.sorted.map((s) => (
                         <tr key={s.symbol}>
                           <td>{top20.indexOf(s) + 1}</td>
-                          <td><strong>{s.symbol}</strong> <span className="text-muted small">{s.name}</span><br /><span className="badge bg-light text-dark">{s.sector} · {s.country}</span></td>
+                          <td><button type="button" className="btn btn-link p-0 fw-bold" onClick={() => openStock(s.symbol, "top20")} title={`View ${s.symbol} details`}>{s.symbol}</button> <span className="text-muted small">{s.name}</span><br /><span className="badge bg-light text-dark">{s.sector} · {s.country}</span></td>
                           <td>${s.price.toFixed(2)}<br /><span className={s.price >= s.prevClose ? "text-success small" : "text-danger small"}>{s.price >= s.prevClose ? "▲" : "▼"} vs prev close</span></td>
                           <td style={{ minWidth: 130 }}><strong>{s.score}</strong><ScoreBar v={s.score} /><span className="small text-muted">M{s.momentum} · V{s.value} · Q{s.quality} · S&amp;D{s.sdSetup}</span></td>
                           <td><ZoneBadge zone={s.zone} /><br /><span className="small text-muted">D ${s.demandLow}–${s.demandHigh}</span></td>
@@ -939,7 +992,7 @@ export default function Home() {
           {view === "top500" && (
             <section className="pt-3">
               <h2 className="h4">Top 500 Ranking — the full US + Canada universe</h2>
-              <p className="text-muted">All 500 US + Canada stocks, ranked by the same composite score as the Top 20 (momentum 30% + value 20% + quality 20% + supply/demand setup 30%). No NSE/BSE names — India is covered by <a href="https://indiainvest.vercel.app/" target="_blank" rel="noreferrer">IndiaInvest</a>. Search finds any symbol — try AAPL. Click a column heading to sort; 50 rows per page.</p>
+              <p className="text-muted">All 500 US + Canada stocks, ranked by the same composite score as the Top 20 (momentum 30% + value 20% + quality 20% + supply/demand setup 30%). No NSE/BSE names — India is covered by <a href="https://indiainvest.vercel.app/" target="_blank" rel="noreferrer">IndiaInvest</a>. Search finds any symbol — try AAPL. Click a column heading to sort; 50 rows per page. Click a symbol to open its detail view.</p>
               <div className="row g-2 mb-3">
                 <div className="col-md-6"><input className="form-control" type="search" placeholder="Search symbol, name or sector…" value={top500Search} onChange={(e) => { setTop500Search(e.target.value); setTop500Page(0); }} aria-label="Search the Top 500" /></div>
                 <div className="col-md-6 d-flex align-items-center"><span className="small text-muted">{top500Sort.sorted.length} of 500 shown · Page {top500PageSafe + 1} of {top500PageCount}</span></div>
@@ -955,7 +1008,7 @@ export default function Home() {
                         {top500PageRows.map((s) => (
                           <tr key={s.symbol}>
                             <td>{stocks.indexOf(s) + 1}</td>
-                            <td><strong>{s.symbol}</strong> <span className="text-muted small">{s.name}</span><br /><span className="badge bg-light text-dark">{s.sector} · {s.country}</span></td>
+                            <td><button type="button" className="btn btn-link p-0 fw-bold" onClick={() => openStock(s.symbol, "top500")} title={`View ${s.symbol} details`}>{s.symbol}</button> <span className="text-muted small">{s.name}</span><br /><span className="badge bg-light text-dark">{s.sector} · {s.country}</span></td>
                             <td>${s.price.toFixed(2)}<br /><span className={s.price >= s.prevClose ? "text-success small" : "text-danger small"}>{s.price >= s.prevClose ? "▲" : "▼"} vs prev close</span></td>
                             <td style={{ minWidth: 130 }}><strong>{s.score}</strong><ScoreBar v={s.score} /><span className="small text-muted">M{s.momentum} · V{s.value} · Q{s.quality} · S&amp;D{s.sdSetup}</span></td>
                             <td><ZoneBadge zone={s.zone} /><br /><span className="small text-muted">D ${s.demandLow}–${s.demandHigh}</span></td>
@@ -989,7 +1042,7 @@ export default function Home() {
                 <h2 className="h4 mb-0">Today&apos;s Buy Signals — US &amp; Canada</h2>
                 <button className="btn btn-primary btn-sm" onClick={() => { setRecomputedAt(new Date().toLocaleString("en-CA", { timeZone: "America/Toronto" }).replace(/\.$/, "")); pushToast("Signals recomputed from the latest daily refresh.", "info"); }}>Recompute now</button>
               </div>
-              <p className="text-muted">US + Canada only — NYSE, Nasdaq &amp; TSX. As of {DATA_AS_OF} · computed from the bundled sample, not a live feed{recomputedAt ? ` · recomputed ${recomputedAt}` : ""}. Score ≥ 45, in a BOS-confirmed demand zone, and the long supply/demand setup must still pass on recompute. Signals only — no live orders.</p>
+              <p className="text-muted">US + Canada only — NYSE, Nasdaq &amp; TSX. As of {DATA_AS_OF} · computed from the bundled sample, not a live feed{recomputedAt ? ` · recomputed ${recomputedAt}` : ""}. Score ≥ 45, in a BOS-confirmed demand zone, and the long supply/demand setup must still pass on recompute. Signals only — no live orders. Click a symbol for its detail view.</p>
               <div className="row g-2 mb-3">
                 <div className="col-md-6"><input className="form-control" type="search" placeholder="Search signals by symbol…" value={sigSearch} onChange={(e) => setSigSearch(e.target.value)} aria-label="Search buy signals" /></div>
                 <div className="col-md-6 d-flex align-items-center"><span className="small text-muted">{filteredSignals.length} of {signals.length} signals shown</span></div>
@@ -1006,7 +1059,7 @@ export default function Home() {
                     <div className="card card-lift h-100">
                       <div className="card-body">
                         <div className="d-flex justify-content-between">
-                          <h3 className="h5 mb-1">{s.symbol} <small className="text-muted">${s.price.toFixed(2)}</small></h3>
+                          <h3 className="h5 mb-1"><button type="button" className="btn btn-link p-0 fw-bold text-decoration-none" style={{ fontSize: "inherit", lineHeight: "inherit" }} onClick={() => openStock(s.symbol, "signals")} title={`View ${s.symbol} details`}>{s.symbol}</button> <small className="text-muted">${s.price.toFixed(2)}</small></h3>
                           <span className="badge bg-primary">Score {s.score}</span>
                         </div>
                         <p className="small mb-1">Momentum {s.scoreBreakdown.momentum} · Value {s.scoreBreakdown.value} · Quality {s.scoreBreakdown.quality} · S&amp;D {s.scoreBreakdown.sdSetup}</p>
@@ -1074,12 +1127,13 @@ export default function Home() {
                   </div></div>
                 </div>
               </div>
-              <h3 className="h6 mt-4">Zones — Top 20</h3>
+              <h3 className="h6 mt-4">{sdQuery ? `Zones — ${sdSort.sorted.length} of 500 matching “${sdSearch.trim()}”` : "Zones — Top 20"}</h3>
               <div className="row g-2 mb-3">
-                <div className="col-md-6"><input className="form-control" type="search" placeholder="Search zones by symbol…" value={sdSearch} onChange={(e) => setSdSearch(e.target.value)} aria-label="Search supply and demand zones" /></div>
+                <div className="col-md-6"><input className="form-control" type="search" placeholder="Search all 500 zones by symbol, name or sector…" value={sdSearch} onChange={(e) => setSdSearch(e.target.value)} aria-label="Search supply and demand zones" /></div>
+                <div className="col-md-6 d-flex align-items-center"><span className="small text-muted">{sdQuery ? `${sdSort.sorted.length} of 500 stocks` : "Showing the Top 20 — type to search all 500. Click a symbol to open its detail view."}</span></div>
               </div>
               {sdSort.sorted.length === 0 ? (
-                <div className="alert alert-secondary">No zones match that search.</div>
+                <div className="alert alert-secondary">No zones match that search across all 500 stocks. Clear it to see the Top 20 again.</div>
               ) : (
                 <div className="table-responsive">
                   <table className="table table-striped table-hover align-middle">
@@ -1087,7 +1141,7 @@ export default function Home() {
                     <tbody>
                       {sdSort.sorted.map((s) => (
                         <tr key={s.symbol}>
-                          <td><strong>{s.symbol}</strong></td>
+                          <td><button type="button" className="btn btn-link p-0 fw-bold" onClick={() => openStock(s.symbol, "supply")} title={`View ${s.symbol} details`}>{s.symbol}</button></td>
                           <td>${s.price.toFixed(2)}</td>
                           <td>${s.demandLow} – ${s.demandHigh}</td>
                           <td>${s.supplyLow} – ${s.supplyHigh}</td>
@@ -1099,6 +1153,62 @@ export default function Home() {
                   </table>
                 </div>
               )}
+              <Disclaimer />
+            </section>
+          )}
+
+          {view === "stock" && detailStock && (
+            <section className="pt-3">
+              <button className="btn btn-sm btn-outline-secondary mb-3" onClick={() => setView(detailFrom)}>← Back to {detailFromLabel}</button>
+              <h2 className="h4">{detailStock.symbol} — {detailStock.name}</h2>
+              <p className="text-muted">
+                <span className="badge bg-light text-dark">{detailStock.sector} · {detailStock.country}</span>{" "}
+                Rank #{stocks.indexOf(detailStock) + 1} of 500 · Score {detailStock.score} · ${detailStock.price.toFixed(2)}{" "}
+                <span className={detailStock.price >= detailStock.prevClose ? "text-success small" : "text-danger small"}>{detailStock.price >= detailStock.prevClose ? "▲" : "▼"} vs prev close</span>
+              </p>
+              <div className="row g-3">
+                <div className="col-md-6">
+                  <div className="card h-100"><div className="card-body">
+                    <h3 className="h6">Supply &amp; demand zones</h3>
+                    <p className="mb-2"><ZoneBadge zone={detailStock.zone} /> <span className="small text-muted ms-1">{detailStock.bosConfirmed ? "BOS confirmed — this zone is trusted (price broke the prior swing high and rallied ≥2% above the demand zone)." : "BOS not confirmed — the zone is shown but not trusted yet (no break of structure behind it)."}</span></p>
+                    <ZoneLadder s={detailStock} />
+                    <p className="small text-muted mt-3 mb-0">Zones come from the stock&apos;s own daily bars (~62 bars, Aug 28 – Nov 25, 2026): demand at the window low, supply at the window high, each at most 4% wide and narrowed when the range is tight so the two zones can never overlap. As of {DATA_AS_OF} · sample data, not live quotes.</p>
+                  </div></div>
+                </div>
+                <div className="col-md-6">
+                  <div className="card h-100"><div className="card-body">
+                    <h3 className="h6">Score &amp; setup</h3>
+                    <p className="mb-1"><strong>{detailStock.score}</strong> <span className="small text-muted">M{detailStock.momentum} · V{detailStock.value} · Q{detailStock.quality} · S&amp;D{detailStock.sdSetup}</span></p>
+                    <ScoreBar v={detailStock.score} />
+                    <p className="small mb-1 mt-2">RSI {detailStock.rsi} · Trend {detailStock.trend === "up" ? "▲ Up" : detailStock.trend === "down" ? "▼ Down" : "— Flat"} · Beta {detailStock.beta} · Div yield {detailStock.divYield}% · Market cap ${detailStock.marketCapB}B</p>
+                    <p className="small mb-1">S&amp;D setup score {detailStock.sdSetup}/100</p>
+                    <Spark symbol={detailStock.symbol} price={detailStock.price} width={260} height={72} />
+                    <p className="small text-muted mb-0">2-year monthly path, Nov 2024 – Nov 2026.</p>
+                  </div></div>
+                </div>
+              </div>
+              {detailSignal && (
+                <div className="card mt-3"><div className="card-body">
+                  <h3 className="h6">Today&apos;s buy signal — {detailSignal.symbol}</h3>
+                  <p className="small mb-1">Demand zone ${detailSignal.demandLow}–${detailSignal.demandHigh} · Entry ${detailSignal.entry} · Stop ${detailSignal.stop} · Target ${detailSignal.target} · <strong>R:R {detailSignal.rr}:1</strong></p>
+                  <p className="small mb-1"><strong>Linkage:</strong> {detailSignal.linkage} — {detailSignal.linkageNote}</p>
+                  <p className="small mb-1"><strong>Regime:</strong> {detailSignal.regime}</p>
+                  <p className="small mb-1">{detailSignal.reason}</p>
+                  <p className="small text-warning mb-0"><strong>Caution:</strong> {detailSignal.caution}</p>
+                </div></div>
+              )}
+              <div className="d-flex gap-2 flex-wrap mt-3">
+                <button className="btn btn-sm btn-outline-success" onClick={() => openBuyModal(detailStock.symbol, "1000")}>Paper buy $1,000</button>
+                <button className="btn btn-sm btn-outline-secondary" onClick={() => toggleWatch(detailStock.symbol)}>{watchlist.includes(detailStock.symbol) ? "Remove from watchlist" : "Add to watchlist"}</button>
+                <button className="btn btn-sm btn-outline-primary" onClick={() => setView("supply")}>Open Supply &amp; Demand →</button>
+              </div>
+              <Disclaimer />
+            </section>
+          )}
+
+          {view === "stock" && !detailStock && (
+            <section className="pt-3">
+              <div className="alert alert-secondary">That stock could not be found. <button className="btn btn-link p-0" onClick={() => setView("top500")}>Open the Top 500 ranking →</button></div>
               <Disclaimer />
             </section>
           )}

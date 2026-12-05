@@ -23,6 +23,7 @@ after any change; do not assume the Dec 2 pass still holds.
 | A1 | Homepage HTTP 200 | smoke.sh |
 | A2 | Today's signals count > 0 (was 17 on Dec 2 + Dec 3 live fetch; 19 after the Dec 4 zone-overlap fix) — guards the `deriveZones` zone fix | smoke.sh |
 | A7 | Zone invariants: no overlapping zones, no signal inside its supply zone, labels match zoneLabel, Power-Chain figures match computed data | zones.sh |
+| A8 | S&D search filters the full 500-stock universe + stock detail view reachable from Top 20 / Top 500 / signals / S&D (static guards) | zones.sh |
 | A3 | "Data as of Nov 25, 2026." + "Sample data, not live quotes." + "~62 trading days" all on the page | smoke.sh |
 | A4 | Disclaimer "Signals only — not advice. Paper trading only; no live orders, ever." on the page | smoke.sh |
 | A5 | Top 20 Buy, Market regime, Virtual $100k paper account render | smoke.sh |
@@ -53,6 +54,18 @@ after any change; do not assume the Dec 2 pass still holds.
 - [ ] **B5 — S&D module shows zones (expect 20 on current data).** Zones are
   BOS-validated; config import/export round-trips
   `PriceAction_SupplyDemand_v1` with min R:R 2.5.
+- [ ] **B12 — S&D search finds any of the 500 + stock detail view.** In
+  Supply & Demand, search MSFT, CVX and XOM — each must show its demand
+  + supply zones, badge and price (they are ranked 134 / 171 / 38, so
+  they are NOT in the Top 20; the Dec 4 bug returned "No zones match"
+  for all three). Click a symbol in the Top 20, Top 500, a signal card
+  and the S&D table — each must open the stock detail view showing both
+  zones, BOS state, score breakdown and (for XOM, a live signal) entry /
+  stop / target; Back returns to the view you came from. Expected:
+  MSFT $478.90, demand $461.21–$477.46, supply $481.07–$497.31, mid,
+  BOS no; CVX $158.40, demand $152.60–$157.71, supply $158.84–$163.95,
+  mid, BOS yes; XOM $151.20, demand $146.64–$151.82, supply
+  $152.96–$158.14, demand, BOS yes.
 - [ ] **B6 — SQ demand zone vs CARR supply zone.** Note the values: they were
   exactly duplicated on Dec 2 (sample-data artefact). If they differ now,
   say so in the report — do not silently "fix" sample data.

@@ -115,6 +115,15 @@ Built Nov 28, 2026. Free tool for his own investing — US + Canada stocks.
     Answers are grounded in this app's own data and curation
     (`lib/genie.ts`). Voice quality on his phone is NOT yet confirmed —
     see phone-test items.
+13. **S&D search covers all 500 + stock detail view.** The Supply &
+    Demand search searches every stock's zones (symbol, name or
+    sector), not just the Top 20 — MSFT (rank 134), CVX (171) and XOM
+    (38) all resolve with their demand + supply zones. Clicking a
+    symbol in the Top 20, Top 500, signals or S&D table opens a stock
+    detail view showing both zones (with a price-position ladder), BOS
+    state, score breakdown and — for signals — entry / stop / target.
+    Fixed Dec 4, ~7:30 p.m. Guarded by `tests/zones.sh` static checks
+    + live UAT (checklist B12).
 
 ## Known artefacts and open items (not bugs to fix silently)
 
