@@ -91,6 +91,21 @@ body {
   background: #0b1220;
 }
 
+/* Smooth view transitions (benchmark: smooth transitions between screens
+   and states): each view fades in on mount. View switches re-mount the
+   section, so the fade plays on every navigation. Disabled for users who
+   prefer reduced motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .app-content > section {
+    animation: view-in 0.25s ease-out;
+  }
+}
+
+@keyframes view-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
 /* Smooth theme + interaction transitions */
 body, .card, .table, .btn, .nav-link, .sidebar-link, .form-control, .form-select {
   transition: background-color 0.25s ease, color 0.25s ease, border-color 0.25s ease, box-shadow 0.2s ease, transform 0.2s ease;

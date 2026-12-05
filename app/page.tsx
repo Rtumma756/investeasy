@@ -179,16 +179,22 @@ function ZoneLadder({ s }: { s: Stock }) {
   return (
     <div>
       <div className="position-relative mb-1" style={{ height: 22 }}>
-        <span className="badge bg-dark position-absolute" style={{ left: `${pricePos}%`, transform: "translateX(-50%)" }}>▼ ${s.price.toFixed(2)}</span>
+        {/* The badge is clamped inside the ladder: at the true 8%/92% price
+            extremes an unclamped centred badge sticks out past the card edge
+            at 390px (badge ≈ 70–95px wide on a ~330px ladder). The clamp
+            shifts the badge a few px off the exact marker at the extremes;
+            the exact price is in the badge and in the text below, and the
+            aria-label carries the exact zones. */}
+        <span className="badge bg-dark position-absolute text-nowrap" style={{ left: `clamp(48px, ${pricePos}%, calc(100% - 48px))`, transform: "translateX(-50%)" }}>▼ ${s.price.toFixed(2)}</span>
       </div>
       <div className="d-flex" style={{ height: 14 }} role="img" aria-label={`Demand zone $${s.demandLow} to $${s.demandHigh}, supply zone $${s.supplyLow} to $${s.supplyHigh}, price $${s.price.toFixed(2)}`}>
         <div className="bg-success" style={{ width: pct(s.demandHigh - s.demandLow) }} />
         <div className="bg-secondary opacity-25" style={{ width: pct(s.supplyLow - s.demandHigh) }} />
         <div className="bg-danger" style={{ width: pct(s.supplyHigh - s.supplyLow) }} />
       </div>
-      <div className="d-flex justify-content-between small text-muted">
-        <span>Demand ${s.demandLow}–${s.demandHigh}</span>
-        <span>Supply ${s.supplyLow}–${s.supplyHigh}</span>
+      <div className="d-flex justify-content-between small text-muted flex-wrap gap-2">
+        <span className="text-nowrap">Demand ${s.demandLow}–${s.demandHigh}</span>
+        <span className="text-nowrap">Supply ${s.supplyLow}–${s.supplyHigh}</span>
       </div>
       <p className="small text-muted mt-2 mb-0">{positionText}</p>
     </div>
@@ -348,7 +354,7 @@ function PricePath({ symbol, price, height = 180 }: { symbol: string; price: num
         <polyline points={pts} fill="none" stroke={up ? "#16a34a" : "#dc2626"} strokeWidth="2" />
       </svg>
       <p className="small text-muted mb-0">
-        {symbol} monthly closes, Nov 2024 – Nov 2026: ${first.toFixed(2)} → ${last.toFixed(2)} ({chg >= 0 ? "+" : ""}{chg.toFixed(1)}%). Price path — not a strategy equity curve.
+        {symbol} monthly closes, Nov 2024 – Nov 2026: ${first.toFixed(2)} → ${last.toFixed(2)} ({chg >= 0 ? "+" : ""}{chg.toFixed(1)}%). Range ${min.toFixed(2)} – ${max.toFixed(2)}. Price path — not a strategy equity curve.
       </p>
     </div>
   );
@@ -379,6 +385,7 @@ function StressBars({ symbol, price }: { symbol: string; price: number }) {
   for (let i = 1; i < bars.length; i++) chgs.push(((bars[i].close - bars[i - 1].close) / bars[i - 1].close) * 100);
   const worst = Math.min(...chgs);
   const worstIdx = chgs.indexOf(worst);
+  const best = Math.max(...chgs);
   const maxAbs = Math.max(...chgs.map(Math.abs), 0.5);
   const W = 640, H = 90, mid = H / 2;
   const bw = W / chgs.length;
@@ -391,7 +398,7 @@ function StressBars({ symbol, price }: { symbol: string; price: number }) {
           return <rect key={j} x={(j * bw + 1).toFixed(1)} y={c >= 0 ? mid - h : mid} width={Math.max(1, bw - 2)} height={h} fill={j === worstIdx ? "#dc2626" : c >= 0 ? "#16a34a" : "#f59e0b"} rx="1" />;
         })}
       </svg>
-      <p className="small text-muted mb-0">Each bar is one day's move ({bars.length} bars). Green up, amber down, red = worst day ({worst.toFixed(2)}%).</p>
+      <p className="small text-muted mb-0">Each bar is one day's move ({bars.length} bars, % change). Green up, amber down, red = worst day ({worst.toFixed(2)}%). Best day +{best.toFixed(2)}%.</p>
     </div>
   );
 }
@@ -406,16 +413,17 @@ function TimeMachineVisual({ predicted, actual }: { predicted: number; actual: n
   return (
     <div className="mb-2">
       <svg viewBox={`0 0 ${W} ${H}`} className="w-100" role="img" aria-label={`Predicted ${predicted} percent over 3 months, actual ${actual} percent`}>
-        <text x="8" y="14" fontSize="11" fill="#2563eb">- - Predicted {predicted >= 0 ? "+" : ""}{predicted}%</text>
-        <text x="200" y="14" fontSize="11" fill={actualColor}>— Actual 3m {actual >= 0 ? "+" : ""}{actual}%</text>
-        <line x1="20" y1={y0} x2="620" y2={y0} stroke="#94a3b8" strokeWidth="1" />
+        <line x1="20" y1={y0} x2={620} y2={y0} stroke="#94a3b8" strokeWidth="1" />
         <circle cx={x0} cy={y0} r="4" fill="#2563eb" />
-        <text x={x0} y={y0 + 20} textAnchor="middle" fontSize="11" fill="#64748b">As-of date</text>
+        <text x={x0} y={y0 + 20} textAnchor="middle" fontSize="12" fill="#64748b">As-of date</text>
         <line x1={x0} y1={y0} x2={x1} y2={yP} stroke="#2563eb" strokeWidth="2" strokeDasharray="6 4" />
         <line x1={x0} y1={y0} x2={x1} y2={yA} stroke={actualColor} strokeWidth="2" />
         <circle cx={x1} cy={yP} r="3.5" fill="#2563eb" />
         <circle cx={x1} cy={yA} r="3.5" fill={actualColor} />
       </svg>
+      {/* Legend as HTML, not SVG text: inside the 640-wide viewBox the
+          legend shrank to ~6px at 390px. HTML stays full-size. */}
+      <p className="small mb-1"><span style={{ color: "#2563eb" }}>- - Predicted {predicted >= 0 ? "+" : ""}{predicted}%</span> · <span style={{ color: actualColor }}>— Actual 3m {actual >= 0 ? "+" : ""}{actual}%</span></p>
       <p className="small text-muted mb-0">Dashed blue = predicted from the as-of date; solid = what actually happened over the next 3 months.</p>
     </div>
   );
@@ -441,14 +449,16 @@ function LoopVisual({ rows }: { rows: Array<{ iteration: number; inSampleError: 
             <g key={r.iteration}>
               <rect x={cx - barW - 4} y={base - inH} width={barW} height={inH} fill="#2563eb" rx="2" />
               <rect x={cx + 4} y={base - outH} width={barW} height={outH} fill={rolledBack ? "#dc2626" : "#16a34a"} rx="2" />
-              <text x={cx} y={base + 14} textAnchor="middle" fontSize="11" fill="#64748b">Iter {r.iteration}</text>
+              <text x={cx - 4 - barW / 2} y={base - inH - 4} textAnchor="middle" fontSize="10" fill="#2563eb">{r.inSampleError}</text>
+              <text x={cx + 4 + barW / 2} y={base - outH - 4} textAnchor="middle" fontSize="10" fill={rolledBack ? "#dc2626" : "#16a34a"}>{r.outSampleError}</text>
+              <text x={cx} y={base + 14} textAnchor="middle" fontSize="12" fill="#64748b">Iter {r.iteration}</text>
             </g>
           );
         })}
-        <text x="8" y="14" fontSize="11" fill="#2563eb">■ In-sample error</text>
-        <text x="150" y="14" fontSize="11" fill="#16a34a">■ Out-of-sample error</text>
-        <text x="330" y="14" fontSize="11" fill="#dc2626">■ Rolled back</text>
       </svg>
+      {/* Legend as HTML, not SVG text: inside the 640-wide viewBox the
+          legend shrank to ~6px at 390px. HTML stays full-size. */}
+      <p className="small mb-1"><span style={{ color: "#2563eb" }}>■ In-sample error</span> · <span className="text-success">■ Out-of-sample error</span> · <span className="text-danger">■ Rolled back</span></p>
       <p className="small text-muted mb-0">Errors shrink as the loop re-tunes — until iteration 4, where out-of-sample error jumps and the change is rolled back.</p>
     </div>
   );
@@ -464,7 +474,7 @@ function VerdictBar({ pass, watch, fail }: { pass: number; watch: number; fail: 
         <div className="progress-bar bg-danger" style={{ width: `${(fail / total) * 100}%` }} />
       </div>
       <p className="small text-muted mt-1 mb-0">
-        <span className="text-success">● {pass} pass</span> · <span className="text-warning">● {watch} watch</span> · <span className="text-danger">● {fail} fail</span> — across the 10 backtest stocks for this strategy.
+        <span className="text-success">● {pass} pass</span> · <span className="text-warning-emphasis">● {watch} watch</span> · <span className="text-danger">● {fail} fail</span> — across the 10 backtest stocks for this strategy.
       </p>
     </div>
   );
@@ -491,7 +501,7 @@ const NAV: Array<{ id: View; label: string }> = [
 ];
 
 const DEFAULT_JOURNAL: JournalEntry[] = [
-  { id: "j1", date: "2026-11-20", symbol: "NVDA", action: "Paper buy — demand zone", reason: "BOS-validated demand zone $172–$179, score 82", outcome: "Open", lesson: "Waited for the retest instead of chasing the breakout." },
+  { id: "j1", date: "2026-11-20", symbol: "NVDA", action: "Paper buy — demand zone", reason: "Paper buy — demand zone after a break of structure", outcome: "Open", lesson: "Waited for the retest instead of chasing the breakout." },
   { id: "j2", date: "2026-11-18", symbol: "META", action: "Paper short stopped out", reason: "Mean-reversion short into strength", outcome: "−$242.88 (−0.24% of account)", lesson: "Mean reversion fails in a trending tape — the backtest said so, and the trade proved it." },
 ];
 
@@ -502,6 +512,22 @@ const DEMO_HOLDINGS: Position[] = [
   { symbol: "SHOP", shares: 15, avgCost: 162.0, account: "TFSA" },
   { symbol: "ENB", shares: 40, avgCost: 58.9, account: "Non-registered" },
 ];
+
+/* ANT unlock chart data — derived from ANT_UNLOCKS (lib/data.ts), never a
+   second hard-coded copy: the old inline array duplicated the dates, sizes
+   and scale max and could drift from the list below the chart. "303M
+   shares" → 303, "~1.7B shares" → 1700; "Dec 15, 2026" → "Dec 15". */
+function antUnlockChart(): Array<{ d: string; v: number; label: string }> {
+  return ANT_UNLOCKS.map((u) => {
+    const m = u.shares.match(/~?([\d.]+)\s*([MB])/);
+    const v = m ? parseFloat(m[1]) * (m[2] === "B" ? 1000 : 1) : 0;
+    return {
+      d: u.date.replace(/,?\s*\d{4}$/, ""),
+      v,
+      label: v >= 1000 ? `${(v / 1000).toFixed(1)}B` : `${v}M`,
+    };
+  });
+}
 
 export default function Home() {
   const [mounted, setMounted] = useState(false);
@@ -626,7 +652,7 @@ export default function Home() {
     setBtRunning(true);
     setBtProgress(0);
     const iv = setInterval(() => setBtProgress((p) => Math.min(100, p + 20)), 120);
-    const to = setTimeout(() => { setBtRunning(false); clearInterval(iv); }, 720);
+    const to = setTimeout(() => { setBtRunning(false); setBtProgress(100); clearInterval(iv); }, 720);
     return () => { clearInterval(iv); clearTimeout(to); };
   }, [btStrategy, btSymbol]);
 
@@ -927,7 +953,7 @@ export default function Home() {
                     <div className="progress-bar bg-warning" style={{ width: `${(sigLinkageCounts.armed / Math.max(1, signals.length)) * 100}%` }} />
                     <div className="progress-bar bg-secondary" style={{ width: `${(sigLinkageCounts.none / Math.max(1, signals.length)) * 100}%` }} />
                   </div>
-                  <p className="text-muted small mb-2"><span className="text-success">● {sigLinkageCounts.confirmed} chain-confirmed</span> · <span className="text-warning">● {sigLinkageCounts.armed} armed</span> · <span className="text-secondary">● {sigLinkageCounts.none} standalone</span></p>
+                  <p className="text-muted small mb-2"><span className="text-success">● {sigLinkageCounts.confirmed} chain-confirmed</span> · <span className="text-warning-emphasis">● {sigLinkageCounts.armed} armed</span> · <span className="text-secondary">● {sigLinkageCounts.none} standalone</span></p>
                   <button className="btn btn-sm btn-primary" onClick={() => setView("signals")}>See today&apos;s signals →</button></div></div></div>
               </div>
 
@@ -966,7 +992,7 @@ export default function Home() {
                         <tr key={s.symbol}>
                           <td>{top20.indexOf(s) + 1}</td>
                           <td><button type="button" className="btn btn-link p-0 fw-bold" onClick={() => openStock(s.symbol, "top20")} aria-label={`View ${s.symbol} details`} title={`View ${s.symbol} details`}>{s.symbol}</button> <span className="text-muted small">{s.name}</span><br /><span className="badge bg-light text-dark">{s.sector} · {s.country}</span></td>
-                          <td>${s.price.toFixed(2)}<br /><span className={s.price >= s.prevClose ? "text-success small" : "text-danger small"}>{s.price >= s.prevClose ? "▲" : "▼"} vs prev close</span></td>
+                          <td>${s.price.toFixed(2)}<br /><span className={s.price >= s.prevClose ? "text-success small text-nowrap" : "text-danger small text-nowrap"}>{s.price >= s.prevClose ? "▲" : "▼"} vs prev close</span></td>
                           <td style={{ minWidth: 130 }}><strong>{s.score}</strong><ScoreBar v={s.score} /><span className="small text-muted">M{s.momentum} · V{s.value} · Q{s.quality} · S&amp;D{s.sdSetup}</span></td>
                           <td><ZoneBadge zone={s.zone} /><br /><span className="small text-muted">D ${s.demandLow}–${s.demandHigh}</span></td>
                           <td>{s.rsi}</td>
@@ -1009,7 +1035,7 @@ export default function Home() {
                           <tr key={s.symbol}>
                             <td>{stocks.indexOf(s) + 1}</td>
                             <td><button type="button" className="btn btn-link p-0 fw-bold" onClick={() => openStock(s.symbol, "top500")} aria-label={`View ${s.symbol} details`} title={`View ${s.symbol} details`}>{s.symbol}</button> <span className="text-muted small">{s.name}</span><br /><span className="badge bg-light text-dark">{s.sector} · {s.country}</span></td>
-                            <td>${s.price.toFixed(2)}<br /><span className={s.price >= s.prevClose ? "text-success small" : "text-danger small"}>{s.price >= s.prevClose ? "▲" : "▼"} vs prev close</span></td>
+                            <td>${s.price.toFixed(2)}<br /><span className={s.price >= s.prevClose ? "text-success small text-nowrap" : "text-danger small text-nowrap"}>{s.price >= s.prevClose ? "▲" : "▼"} vs prev close</span></td>
                             <td style={{ minWidth: 130 }}><strong>{s.score}</strong><ScoreBar v={s.score} /><span className="small text-muted">M{s.momentum} · V{s.value} · Q{s.quality} · S&amp;D{s.sdSetup}</span></td>
                             <td><ZoneBadge zone={s.zone} /><br /><span className="small text-muted">D ${s.demandLow}–${s.demandHigh}</span></td>
                             <td>{s.rsi}</td>
@@ -1060,14 +1086,14 @@ export default function Home() {
                       <div className="card-body">
                         <div className="d-flex justify-content-between">
                           <h3 className="h5 mb-1"><button type="button" className="btn btn-link p-0 fw-bold text-decoration-none" style={{ fontSize: "inherit", lineHeight: "inherit" }} onClick={() => openStock(s.symbol, "signals")} aria-label={`View ${s.symbol} details`} title={`View ${s.symbol} details`}>{s.symbol}</button> <small className="text-muted">${s.price.toFixed(2)}</small></h3>
-                          <span className="badge bg-primary">Score {s.score}</span>
+                          <span className="badge bg-primary text-nowrap">Score {s.score}</span>
                         </div>
                         <p className="small mb-1">Momentum {s.scoreBreakdown.momentum} · Value {s.scoreBreakdown.value} · Quality {s.scoreBreakdown.quality} · S&amp;D {s.scoreBreakdown.sdSetup}</p>
                         <p className="small mb-1">Demand zone ${s.demandLow}–${s.demandHigh} · Entry ${s.entry} · Stop ${s.stop} · Target ${s.target} · <strong>R:R {s.rr}:1</strong></p>
                         <p className="small mb-1"><strong>Linkage:</strong> {s.linkage} — {s.linkageNote}</p>
                         <p className="small mb-1"><strong>Regime:</strong> {s.regime}</p>
                         <p className="small mb-1">{s.reason}</p>
-                        <p className="small text-warning mb-2"><strong>Caution:</strong> {s.caution}</p>
+                        <p className="small text-warning-emphasis mb-2"><strong>Caution:</strong> {s.caution}</p>
                         <div className="d-flex gap-2 flex-wrap">
                           {s.isNewToday && <span className="badge bg-success">New today</span>}
                           {mode === "personal" && heldSymbols.has(s.symbol) && <span className="badge bg-warning text-dark">★ You hold this</span>}
@@ -1143,8 +1169,8 @@ export default function Home() {
                         <tr key={s.symbol}>
                           <td><button type="button" className="btn btn-link p-0 fw-bold" onClick={() => openStock(s.symbol, "supply")} aria-label={`View ${s.symbol} details`} title={`View ${s.symbol} details`}>{s.symbol}</button></td>
                           <td>${s.price.toFixed(2)}</td>
-                          <td>${s.demandLow} – ${s.demandHigh}</td>
-                          <td>${s.supplyLow} – ${s.supplyHigh}</td>
+                          <td className="text-nowrap">${s.demandLow} – ${s.demandHigh}</td>
+                          <td className="text-nowrap">${s.supplyLow} – ${s.supplyHigh}</td>
                           <td><ZoneBadge zone={s.zone} /></td>
                           <td><ScoreBar v={s.sdSetup} /><span className="small">{s.sdSetup}/100</span></td>
                         </tr>
@@ -1164,7 +1190,7 @@ export default function Home() {
               <p className="text-muted">
                 <span className="badge bg-light text-dark">{detailStock.sector} · {detailStock.country}</span>{" "}
                 Rank #{stocks.indexOf(detailStock) + 1} of 500 · Score {detailStock.score} · ${detailStock.price.toFixed(2)}{" "}
-                <span className={detailStock.price >= detailStock.prevClose ? "text-success small" : "text-danger small"}>{detailStock.price >= detailStock.prevClose ? "▲" : "▼"} vs prev close</span>
+                <span className={detailStock.price >= detailStock.prevClose ? "text-success small text-nowrap" : "text-danger small text-nowrap"}>{detailStock.price >= detailStock.prevClose ? "▲" : "▼"} vs prev close</span>
               </p>
               <div className="row g-3">
                 <div className="col-md-6">
@@ -1194,7 +1220,7 @@ export default function Home() {
                   <p className="small mb-1"><strong>Linkage:</strong> {detailSignal.linkage} — {detailSignal.linkageNote}</p>
                   <p className="small mb-1"><strong>Regime:</strong> {detailSignal.regime}</p>
                   <p className="small mb-1">{detailSignal.reason}</p>
-                  <p className="small text-warning mb-0"><strong>Caution:</strong> {detailSignal.caution}</p>
+                  <p className="small text-warning-emphasis mb-0"><strong>Caution:</strong> {detailSignal.caution}</p>
                 </div></div>
               )}
               <div className="d-flex gap-2 flex-wrap mt-3">
@@ -1318,7 +1344,7 @@ export default function Home() {
               </div>
               <div className="table-responsive mb-3">
                 <table className="table table-striped table-hover align-middle">
-                  <thead><tr><SortTh label="Stock" k="sym" sort={btSort} /><SortTh label="Total return" k="totalReturnPct" sort={btSort} /><SortTh label="Max drawdown" k="maxDrawdownPct" sort={btSort} /><SortTh label="Win rate" k="winRatePct" sort={btSort} /><th>Trades</th><SortTh label="Expectancy" k="expectancyR" sort={btSort} /><th>Peak score</th><th>Valley score</th><th>Verdict</th></tr></thead>
+                  <thead><tr><SortTh label="Stock" k="sym" sort={btSort} /><SortTh label="Total return" k="totalReturnPct" sort={btSort} /><SortTh label="Max drawdown" k="maxDrawdownPct" sort={btSort} /><SortTh label="Win rate" k="winRatePct" sort={btSort} /><th>Trades</th><SortTh label="Expectancy" k="expectancyR" sort={btSort} /><th>Peak score</th><th>Valley score</th><th style={{ minWidth: 200 }}>Verdict</th></tr></thead>
                   <tbody>
                     {btSort.sorted.map(({ sym, r }) => (
                       <tr key={sym}>
@@ -1570,18 +1596,21 @@ export default function Home() {
               <div className="card mb-3"><div className="card-body">
                 <h3 className="h6">Anthropic (ANT) lock-up unlocks — the live supply example</h3>
                 <p className="small text-muted mb-2">IPO $83; day-1 close $97.17. The first four tranches roughly double the float (Dec–Feb).</p>
-                <svg viewBox="0 0 320 92" className="w-100 mb-2" role="img" aria-label="ANT unlock sizes by date: 303, 303, 353, 353 million shares, then about 1.7 billion, then 3.0 billion">
-                  {[
-                    { d: "Dec 15", v: 303 }, { d: "Jan 5", v: 303 }, { d: "Jan 19", v: 353 },
-                    { d: "Feb 26", v: 353 }, { d: "~Feb", v: 1700 }, { d: "May 17", v: 3000 },
-                  ].map((u, i) => (
-                    <g key={u.d}>
-                      <rect x={10 + i * 52} y={70 - (u.v / 3000) * 56} width={40} height={(u.v / 3000) * 56} rx={3} fill="#d97706" />
-                      <text x={30 + i * 52} y={82} textAnchor="middle" fontSize="9" fill="var(--bs-secondary-color)">{u.d}</text>
-                      <text x={30 + i * 52} y={66 - (u.v / 3000) * 56} textAnchor="middle" fontSize="8" fill="var(--bs-secondary-color)">{u.v >= 1000 ? `${(u.v / 1000).toFixed(1)}B` : `${u.v}M`}</text>
-                    </g>
-                  ))}
-                </svg>
+                {(() => {
+                  const antBars = antUnlockChart();
+                  const antMax = Math.max(...antBars.map((b) => b.v), 1);
+                  return (
+                    <svg viewBox="0 0 320 92" className="w-100 mb-2" role="img" aria-label={`ANT unlock sizes by date: ${antBars.map((b) => `${b.d} ${b.label}`).join(", ")}`}>
+                      {antBars.map((u, i) => (
+                        <g key={u.d}>
+                          <rect x={10 + i * 52} y={70 - (u.v / antMax) * 56} width={40} height={(u.v / antMax) * 56} rx={3} fill="#d97706" />
+                          <text x={30 + i * 52} y={82} textAnchor="middle" fontSize="9" fill="var(--bs-secondary-color)">{u.d}</text>
+                          <text x={30 + i * 52} y={66 - (u.v / antMax) * 56} textAnchor="middle" fontSize="8" fill="var(--bs-secondary-color)">{u.label}</text>
+                        </g>
+                      ))}
+                    </svg>
+                  );
+                })()}
                 <ul className="mb-0 small">
                   {ANT_UNLOCKS.map((u) => <li key={u.date}><strong>{u.date} — {u.shares}:</strong> {u.note}</li>)}
                 </ul>

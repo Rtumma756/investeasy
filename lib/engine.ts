@@ -128,12 +128,17 @@ function backtestOnBars(strategy: string, symbol: string, bars: Bar[], seedTag: 
   const valleyScore = Math.round(50 - Math.min(45, maxDd));
   const verdict: BacktestResult["verdict"] =
     expectancyR < 0 ? "fail" : maxDd > 25 ? "watch" : "pass";
+  // Notes stay short: the verdict cell is a narrow column, and a 2–3
+  // sentence note wrapped into ~15 lines made every backtest row 301px
+  // tall at 390px (benchmark: every label legible, no wasted height).
+  // The dropped clauses are stated elsewhere (walk-forward view, Stress
+  // view, loss-limit card), so nothing is lost.
   const note =
     strategy === "mean-reversion" && expectancyR < 0
-      ? "Fails honestly: mean reversion loses on trending monthly bars in this window. The app shows the failure rather than hiding it."
+      ? "Fails honestly: mean reversion loses on trending monthly bars in this window."
       : verdict === "watch"
         ? "Passes on expectancy but the drawdown is deep — re-entries after stop-outs compound losses. See the Stress view."
-        : "Passes on this 2-year monthly window. Out-of-sample check is in the walk-forward view.";
+        : "Passes on this 2-year monthly window.";
   return {
     strategy, symbol, totalReturnPct,
     maxDrawdownPct: Math.round(maxDd * 10) / 10,

@@ -2,9 +2,10 @@
 
 This file is the permanent record of what is good about InvestEasy and must
 never be lost to a new fix. Every item is covered by the regression suite
-(`tests/smoke.sh` + `tests/QUALITY-BAR-checklist.md`), and no fix or update
+(`tests/smoke.sh` + `tests/zones.sh` + `tests/render-audit.cjs` +
+`tests/QUALITY-BAR-checklist.md`), and no fix or update
 ships unless the suite is green.
-Last updated: Dec 3, 2026.
+Last updated: Dec 5, 2026.
 
 Live: https://investeasy-sigma.vercel.app
 Repo: `~/workspace/investeasy` (see "Which checkout is live" below).
@@ -45,6 +46,19 @@ Built Nov 28, 2026. Free tool for his own investing — US + Canada stocks.
 9. **ANT unlock dates stay honest.** The 4th-tranche date conflicts
    (Feb 26, 2027 vs Feb 2, 2027 in some sources) stays flagged as
    unconfirmed until checked against the 424B4 — never silently pick one.
+10. **The ChatGPT "Matter financial intelligence" dashboard is the
+    quality benchmark for every screen** (user, Dec 5, 2026 — see
+    `~/workspace/docketca/DOCKETCA-MATTER-PAGE-REVIEW.md` and
+    `DOCKETCA-FINANCIAL-INTELLIGENCE.md`). Clean typography and
+    hierarchy, generous spacing, restrained colour (one accent + muted
+    neutrals, colour never the only signal), a visible value on every
+    bar/segment, axes with units, every label fully legible at 390px
+    (no truncated labels, no dropped chart labels, no clipped pills,
+    no overflow), every figure computed live from the underlying data
+    (never hard-coded showcase numbers), smooth transitions between
+    screens and states. A chart that drops labels or a table that clips
+    a pill fails the bar, wherever it appears. Signals-only /
+    paper-only disclaimers stay on every view.
 
 ## Proven-good aspects (with evidence)
 
@@ -124,6 +138,31 @@ Built Nov 28, 2026. Free tool for his own investing — US + Canada stocks.
     state, score breakdown and — for signals — entry / stop / target.
     Fixed Dec 4, ~7:30 p.m. Guarded by `tests/zones.sh` static checks
     + live UAT (checklist B12).
+14. **Matter-benchmark fix round, Dec 5, 2026.** Audited every view
+    against standing rule 10 at 390px + 1280px (headless Chromium,
+    `tests/render-audit.cjs` — new gate). Gaps found and fixed: (a)
+    signal-card "Score N" badge wrapped to two lines — now `text-nowrap`;
+    (b) amber `text-warning` caution/legend text (~1.6:1 on white) —
+    now `text-warning-emphasis` in all four spots; (c) ZoneLadder price
+    badge stuck out past the card edge for edge-of-zone stocks (BA at
+    95.7% of its ladder) — now clamped inside the ladder; (d)
+    LoopVisual / TimeMachineVisual legends lived inside the SVG and
+    shrank to ~6px at 390px — now HTML legends, LoopVisual bars carry
+    their values, PricePath caption states the $ range, StressBars
+    caption states % units + best/worst day; (e) backtest verdict notes
+    wrapped to ~15 lines in a ~90px column (rows 301px tall) — notes
+    trimmed + Verdict column min-width 200px (rows now 82px);
+    (f) journal seed j1 hard-coded stale NVDA figures ($172–$179,
+    score 82 — the same disease as the Dec 4 Power-Chain copy) —
+    reworded with no figures; (g) ANT unlock chart hand-duplicated
+    ANT_UNLOCKS (dates, sizes, scale max) — now derived from it;
+    (h) backtest progress could read "complete" at 80% — completion
+    now sets 100%; (i) views swapped instantly — now a 0.25s fade-in
+    (disabled for reduced motion); (j) favicon.ico 404'd on every load
+    — `app/icon.svg` added. Render audit green at 390px + 1280px
+    locally (13/13 views + XOM/BA detail, 0 page errors); live re-run
+    after deploy (see deployment note below). Smoke 13/13, zones green
+    (19 signals) locally.
 
 ## Known artefacts and open items (not bugs to fix silently)
 
@@ -177,10 +216,13 @@ Built Nov 28, 2026. Free tool for his own investing — US + Canada stocks.
    coverage became IndiaInvest, a separate product. Zerodha research
    Nov 27–28: he holds PAN + NRE/NRO, so the Kite Connect NRI route is
    open for a future phase 2b — a decision for him, not a fix.
-5. **390px mobile sweep — outcome not on record.** The Dec 2 evening
-   390px sweep covered InvestEasy too and was still running at the
-   last note; no pass/fail is recorded. Mobile fit is NOT claimed as
-   proven-good here — it is a phone-test item.
+5. **390px mobile sweep — headless pass Dec 5, 2026; phone still owed.**
+   `tests/render-audit.cjs` (Playwright/Chromium) clicks every view at
+   390px and 1280px: page overflow 0px on all views, no sticking
+   elements, ZoneLadder badge inside its card (XOM + BA edge case).
+   That is a headless pass, not a phone pass — P2 (his phone) is still
+   open. The Dec 2 evening 390px sweep outcome was never recorded;
+   this replaces it as the standing check.
 
 ## Which checkout is live
 
@@ -210,6 +252,13 @@ is the gate: no ship without green.
   code (no overlaps, no signal inside its supply zone, labels match
   zoneLabel, Power-Chain figures match computed data, signals > 0).
   Must exit 0.
+- Automated: `node tests/render-audit.cjs [BASE_URL] 390` (and `1280`
+  for desktop) — the Matter-benchmark render gate (standing rule 10):
+  every view, page overflow 0, no sticking elements, ZoneLadder badge
+  inside its card (XOM + BA edge case), no page errors. Screenshots
+  land in `/tmp/ie-audit/<host>-<width>` for eyeballing. Needs
+  `playwright-core` (devDependency) + a Chromium binary (`$CHROME_PATH`
+  or `~/.cache/ms-playwright`). Must exit 0.
 - Manual: `tests/QUALITY-BAR-checklist.md` — the browser click-through
   for every item the smoke script cannot see (paper trade persists,
   robo tilts sum to 100, walk-forward years differ, backtest verdicts,

@@ -1,11 +1,14 @@
 # InvestEasy regression checklist — run after EVERY fix or update
 
 Gate (QUALITY-BAR.md, "Process rule"): no fix or update ships unless
-**both** the automated smoke script and this checklist are green.
+**all** the automated scripts and this checklist are green.
 
 - `bash tests/smoke.sh [BASE_URL]` — automated, run first. Must exit 0.
 - `bash tests/zones.sh` — zone invariants, run second. Must exit 0.
-- This file — live-browser click-through, run second. Check each box only
+- `node tests/render-audit.cjs [BASE_URL] 390` (+ `1280`) — the
+  Matter-benchmark render gate, run third. Must exit 0. Screenshots in
+  `/tmp/ie-audit/<host>-<width>` — eyeball them for section C below.
+- This file — live-browser click-through, run last. Check each box only
   on the live (or preview) URL you actually opened, and note the URL +
   date next to any failure.
 - Items marked **PHONE** can only be verified on his own phone. Never
@@ -13,8 +16,11 @@ Gate (QUALITY-BAR.md, "Process rule"): no fix or update ships unless
 
 Live: https://investeasy-sigma.vercel.app
 Last full pass: UAT Dec 2, 2026 evening (all six checks pass — Top 20,
-17 signals, S&D, paper trading, TFSA/RRSP, backtest). Re-run this list
-after any change; do not assume the Dec 2 pass still holds.
+17 signals, S&D, paper trading, TFSA/RRSP, backtest). Benchmark fix
+round Dec 5, 2026: render audit green at 390px + 1280px (headless
+Chromium, local prod build), smoke 13/13, zones green (19 signals).
+Live re-run after deploy — update this line then.
+Re-run this list after any change; do not assume the Dec 2 pass still holds.
 
 ## Automated (smoke.sh)
 
@@ -30,6 +36,31 @@ after any change; do not assume the Dec 2 pass still holds.
 | A6 | "No Indian stocks here" + "Which app is which" + "How it works — 3 steps" render | smoke.sh |
 
 ## Browser (live click-through)
+
+### C — Matter-benchmark legibility (standing rule 10; render-audit + eyeball)
+- [ ] **C1 — Render audit green at 390px and 1280px.** `node
+  tests/render-audit.cjs [BASE_URL] 390` and `1280` both exit 0:
+  every view 0px page overflow, no sticking elements, ZoneLadder badge
+  inside its card (XOM + BA), no page errors.
+- [ ] **C2 — Signal cards.** "Score N" badge is one line (no wrap);
+  "Caution:" lines are dark amber (`text-warning-emphasis`), legible
+  on white; entry / stop / target / R:R all visible.
+- [ ] **C3 — Stock detail ladder.** For an edge-of-zone stock (BA,
+  price ~96% of its ladder) the "▼ $price" badge sits fully inside
+  the card; demand/supply labels never collide.
+- [ ] **C4 — Charts carry their values.** LoopVisual bars show their
+  error values and the legend is HTML (not shrunken SVG text);
+  TimeMachine legend is HTML; PricePath caption states the $ range;
+  StressBars caption states % units + best/worst day; ANT unlock bars
+  show their sizes (303M … 3.0B) and match the list below them.
+- [ ] **C5 — Backtest rows are compact.** Verdict notes fit ~5 lines;
+  rows ≈80–90px tall at 390px, not ~300px. Progress reads 100% when
+  it says "complete".
+- [ ] **C6 — No hard-coded showcase figures.** Journal j1 carries no
+  zone/score figures; ANT chart derives from ANT_UNLOCKS; Power-Chain
+  cards match the S&D table (see B7).
+- [ ] **C7 — View transitions.** Switching views fades in (0.25s);
+  no instant-swap flash. Favicon loads (no 404 in the console).
 
 ### Ranking & signals
 - [ ] **B1 — Top 20 Buy is 20 rows, ranked.** Composite scores shown; spot-check
