@@ -53,15 +53,22 @@ Built Nov 28, 2026. Free tool for his own investing — US + Canada stocks.
    setup 30%. First test Nov 29, 2026 (2:06–2:10 a.m. EST, fresh tab):
    all 20 composite scores verified against the stated weights. UAT
    Dec 2 evening: Top 20 20/20 pass.
-2. **Today's Buy Signals — 17 signals.** Score ≥ 45 with a live long
-   supply/demand setup, entry / stop / target at R:R 2.5:1, linkage state,
-   regime, plain-language reason, "as of" stamp. UAT Dec 2 evening:
-   17 signals R:R 2.5:1 pass. Live fetch Dec 3, 9:03 p.m. UTC: "17 buy
-   signals from the Top 500 — 0 chain-confirmed · 2 armed ·
-   15 standalone".
-3. **Supply & demand module.** BOS-validated swings, pre-impulse-candle
-   zones, min R:R 2.5 default, JSON config import/export
+2. **Today's Buy Signals — 19 signals (17 before the Dec 4 zone-overlap
+   fix).** Score ≥ 45 with a live long supply/demand setup, entry / stop /
+   target at R:R 2.5:1, linkage state, regime, plain-language reason,
+   "as of" stamp. UAT Dec 2 evening: 17 signals R:R 2.5:1 pass. Live
+   fetch Dec 3, 9:03 p.m. UTC: "17 buy signals from the Top 500 — 0
+   chain-confirmed · 2 armed · 15 standalone". Dec 4 overlap fix:
+   CVX left the list (genuinely mid-zone once zones stopped overlapping)
+   while CLF, WMT and MRNA joined — 19 signals, none priced inside its
+   own supply zone (see open item 3).
+3. **Supply & demand module.** BOS-validated swings, zones from each
+   stock's own daily bars (window low/high, never overlapping — see open
+   item 3), min R:R 2.5 default, JSON config import/export
    (`PriceAction_SupplyDemand_v1`). UAT Dec 2 evening: S&D 20 zones pass.
+   The S&D explainer ("How a zone is built") now describes the real
+   method (window low/high + BOS gate), not impulse candles — the old
+   copy was stale since d084585.
 4. **Backtesting + auto-tune, honestly computed.** 2-year backtest per
    stock on monthly bars Nov 2024–Nov 2026; walk-forward (tune year 1,
    test untouched year 2) with independent draws per year; time-machine
@@ -133,6 +140,30 @@ Built Nov 28, 2026. Free tool for his own investing — US + Canada stocks.
    UTC: local main d4b0d7d == origin/main HEAD, so the fix is on GitHub
    main and the live site serves it. Do not revert it
    silently, and do not re-apply it elsewhere.
+   **Dec 4 overlap fix — the fix was incomplete, and this is what was
+   still wrong.** d084585 derived zones from the window low/high, but
+   with only ~62 bars the range is often narrower than the two 4% zone
+   widths combined (8%): 167/500 stocks had demandHigh ≥ supplyLow, so
+   37 stocks sat inside BOTH zones at once and zoneLabel picked
+   "demand" arbitrarily — live buy signals IPG and CVX were priced
+   inside their own supply zone. The Signals page was not empty, but
+   the zones it showed were wrong. Fix (Dec 4, explicitly ordered by
+   him ~7:14 p.m.): each zone width is capped at 45% of the window
+   range, so a mid band of ≥10% of the range always remains and zones
+   can never overlap (wide-range stocks keep the full 4% widths).
+   Result: 0 overlaps, 0 stocks in both zones, 19 signals (CVX out —
+   genuinely mid; CLF, WMT, MRNA in). The Power-Chain cards had the
+   same disease in copy form — hardcoded figures that contradicted the
+   computed data (NVDA "demand zone $172–$179, BOS validated, score
+   82" vs $180.68–$187.48 / no BOS / 58; XOM "$141–$147, RSI 58" vs
+   $146.64–$151.82 / RSI 56; MSFT "mid-zone" while its label said
+   demand; AMZN "broke below $218" while its price sat above its
+   demand low). `powerChains()` now takes the computed stocks and every
+   figure in the cards comes from that data; the three chain statuses
+   stay the fixed demo scenario (confirmed / armed / cancelled) so all
+   three states remain demonstrable. The regression suite guards both:
+   `bash tests/zones.sh` (zone invariants) — proven to fail on the old
+   code (167 overlaps, IPG + CVX) and green on the fix.
 4. **India / NIFTY coverage is out of scope.** Deferred to phase 2; that
    coverage became IndiaInvest, a separate product. Zerodha research
    Nov 27–28: he holds PAN + NRE/NRO, so the Kite Connect NRI route is
@@ -166,6 +197,10 @@ is the gate: no ship without green.
   https://investeasy-sigma.vercel.app) — homepage 200, signals count
   above 0, data-as-of + sample disclosure, disclaimer, Top 20, regime,
   paper account, US+Canada-only copy. Must exit 0.
+- Automated: `bash tests/zones.sh` — zone invariants on the repo's own
+  code (no overlaps, no signal inside its supply zone, labels match
+  zoneLabel, Power-Chain figures match computed data, signals > 0).
+  Must exit 0.
 - Manual: `tests/QUALITY-BAR-checklist.md` — the browser click-through
   for every item the smoke script cannot see (paper trade persists,
   robo tilts sum to 100, walk-forward years differ, backtest verdicts,

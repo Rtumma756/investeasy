@@ -538,7 +538,7 @@ export default function Home() {
   const top20 = useMemo(() => stocks.slice(0, 20), [stocks]);
   const regime = useMemo(() => computeRegime(stocks), [stocks]);
   const signals = useMemo(() => todaysSignals(stocks, regime.label), [stocks, regime.label]);
-  const chains = useMemo(() => powerChains(), []);
+  const chains = useMemo(() => powerChains(stocks), [stocks]);
   const lossCheck = useMemo(() => lossLimitCheck(), []);
   const robo = useMemo(() => roboAllocation(stocks, regime.label), [stocks, regime.label]);
   const priceOf = (s: string) => stocks.find((x) => x.symbol === s)?.price ?? 0;
@@ -1034,7 +1034,7 @@ export default function Home() {
           {view === "supply" && (
             <section className="pt-3">
               <h2 className="h4">Supply &amp; Demand Module — the InvestEasy signature</h2>
-              <p className="text-muted">BOS-validated swings, pre-impulse-candle zones. Default minimum R:R {MIN_RR_DEFAULT}. Zones are trusted only after a break of structure confirms them. This zone engine is what the Top 20 Buy ranking and today&apos;s signals are built on. Scoring, zone labels and R:R levels now run on the shared @shared/investing engine (v0.1.0) — the same math IndiaInvest is built on, in one place.</p>
+              <p className="text-muted">BOS-validated swings, zones from each stock&apos;s own daily bars. Default minimum R:R {MIN_RR_DEFAULT}. Zones are trusted only after a break of structure confirms them. This zone engine is what the Top 20 Buy ranking and today&apos;s signals are built on. Scoring, zone labels and R:R levels now run on the shared @shared/investing engine (v0.1.0) — the same math IndiaInvest is built on, in one place.</p>
               <div className="row g-3">
                 <div className="col-md-6">
                   <div className="card"><div className="card-body">
@@ -1065,9 +1065,9 @@ export default function Home() {
                   <div className="card"><div className="card-body">
                     <h3 className="h6">How a zone is built</h3>
                     <ol className="small mb-0">
-                      <li>Find the impulse candle — the big move that started the trend.</li>
-                      <li>The zone is the price area of the candle just before it.</li>
-                      <li>Require a break of structure (BOS): price takes out the last swing high/low.</li>
+                      <li>Take the last ~62 daily bars (~3 months — the free quote source&apos;s limit).</li>
+                      <li>The demand zone sits at the window low, the supply zone at the window high — each at most 4% wide, narrowed when the range is tight so the two zones can never overlap.</li>
+                      <li>Require a break of structure (BOS): after the low, price must break the prior swing high and rally at least 2% above the demand zone.</li>
                       <li>Entry near the zone, stop just outside it, target at min R:R {MIN_RR_DEFAULT}.</li>
                       <li>Setups below the minimum R:R are shown as failing — never hidden.</li>
                     </ol>

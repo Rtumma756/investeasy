@@ -121,9 +121,20 @@ export function deriveZones(symbol: string, price: number): {
     if (b.low < minLow) { minLow = b.low; lowIdx = i; }
     if (b.high > maxHigh) maxHigh = b.high;
   });
+  // The two zones must NEVER overlap. With only ~62 bars the window range
+  // is often narrower than the two 4% zone widths combined (8%): before
+  // this cap, 167/500 stocks had demandHigh >= supplyLow and 37 stocks
+  // sat inside BOTH zones at once, so zoneLabel picked "demand"
+  // arbitrarily — CVX and IPG were live buy signals priced inside their
+  // own supply zone. Each width is capped at 45% of the window range, so
+  // a mid band of at least 10% of the range always remains between the
+  // zones. Wide-range stocks keep the full 4% widths, unchanged.
+  const range = maxHigh - minLow;
+  const demandWidth = Math.min(minLow * 0.04, range * 0.45);
+  const supplyWidth = Math.min(maxHigh * 0.04, range * 0.45);
   const demandLow = Math.round(minLow * 100) / 100;
-  const demandHigh = Math.round(minLow * 1.04 * 100) / 100;
-  const supplyLow = Math.round(maxHigh * 0.96 * 100) / 100;
+  const demandHigh = Math.round((minLow + demandWidth) * 100) / 100;
+  const supplyLow = Math.round((maxHigh - supplyWidth) * 100) / 100;
   const supplyHigh = Math.round(maxHigh * 100) / 100;
   const zone: Stock["zone"] = zoneLabel(price, demandHigh, supplyLow);
   let priorHigh = -Infinity;
@@ -267,7 +278,7 @@ export const BROKER_GUIDE = [
 ];
 
 export const LEARN_LESSONS = [
-  { title: "Supply and demand zones, in plain words", body: "A demand zone is a price area where buyers stepped in strongly before — the last move up started there. A supply zone is where sellers took over. InvestEasy marks zones from the candle before the big move (the impulse candle) and only trusts a zone after a break of structure confirms it." },
+  { title: "Supply and demand zones, in plain words", body: "A demand zone is a price area where buyers stepped in strongly before — the last move up started there. A supply zone is where sellers took over. InvestEasy marks zones from the stock's own recent bars: demand at the window low, supply at the window high, each at most 4% wide (narrowed when the range is tight, so the two zones can never overlap) — and only trusts a zone after a break of structure confirms it." },
   { title: "Break of structure (BOS)", body: "When price breaks above a previous swing high, buyers are in control; below a swing low, sellers are. A BOS-validated swing is the evidence the supply & demand module needs before it calls a zone valid." },
   { title: "Risk:reward, and why 2.5 is the default", body: "If you risk $1 to make $2.50, you can be wrong more than half the time and still come out ahead. The default minimum R:R is 2.5 — any setup below that is shown as failing the rule, not hidden." },
   { title: "The 1% risk rule", body: "Risk at most 1% of the account on any one trade. On a $100,000 paper account that is $1,000. Position size comes from the distance to the stop, not from a feeling." },

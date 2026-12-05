@@ -225,19 +225,44 @@ export function closedLoop(symbol: string, endPrice: number): Array<{
   return rows;
 }
 
-/** Power-Chain: AI leader confirms → arm follower → follower confirms or chain cancels with reason. */
-export function powerChains(): PowerChain[] {
+/**
+ * Power-Chain: AI leader confirms → arm follower → follower confirms or chain cancels with reason.
+ *
+ * The three chain STATUSES are the fixed demo scenario (confirmed / armed /
+ * cancelled) so all three states are demonstrable — the Simulate buttons let
+ * the user reach the other states. But every FIGURE in the reasons and steps
+ * is computed from the same buildStocks data as the rest of the page
+ * (zones, prices, scores, RSI, zone labels). Before this, the copy was
+ * hardcoded and stale: NVDA "demand zone $172–$179, BOS validated, score
+ * 82" vs the real $180.68–$187.48 / no BOS / 58; XOM "$141–$147, RSI 58"
+ * vs $146.64–$151.82 / RSI 56; MSFT called "mid-zone" while its label said
+ * demand; AMZN "broke below $218" while its price sat above its demand
+ * low. Nothing in a chain card may contradict the S&D table or the
+ * Signals page — the regression suite guards that.
+ */
+export function powerChains(stocks: Stock[]): PowerChain[] {
+  const by = (sym: string): Stock => {
+    const found = stocks.find((x) => x.symbol === sym);
+    if (!found) throw new Error(`powerChains: ${sym} not in universe`);
+    return found;
+  };
+  const nvda = by("NVDA"), xom = by("XOM"), nee = by("NEE");
+  const msft = by("MSFT"), cvx = by("CVX"), cop = by("COP");
+  const amzn = by("AMZN"), oxy = by("OXY"), slb = by("SLB");
+  const dz = (x: Stock) => `$${x.demandLow.toFixed(2)}–$${x.demandHigh.toFixed(2)}`;
+  const zw = (x: Stock) => `${x.zone}-zone`;
+  const px = (x: Stock) => `$${x.price.toFixed(2)}`;
   return [
     {
       id: "pc-nvda-xom",
       leader: "NVDA",
       followers: ["XOM", "NEE"],
       status: "confirmed",
-      reason: "NVDA confirmed a demand-zone long (score 82). XOM confirmed on its own setup; NEE is armed and waiting.",
+      reason: `NVDA ${px(nvda)} in a demand zone (${dz(nvda)}, score ${nvda.score}/100). XOM confirmed on its own setup — it is a live signal; NEE is armed and waiting.`,
       steps: [
-        { name: "Leader confirms", symbol: "NVDA", state: "confirmed", detail: "Demand zone $172–$179, BOS validated, score 82/100." },
-        { name: "Follower arms", symbol: "XOM", state: "confirmed", detail: "XOM in demand zone $141–$147, RSI 58 — confirmed after the leader." },
-        { name: "Follower arms", symbol: "NEE", state: "armed", detail: "NEE at $78.90, mid-zone. Armed — fires only on its own confirmation." },
+        { name: "Leader confirms", symbol: "NVDA", state: "confirmed", detail: `Demand zone ${dz(nvda)}, score ${nvda.score}/100.` },
+        { name: "Follower arms", symbol: "XOM", state: "confirmed", detail: `XOM in demand zone ${dz(xom)}, RSI ${xom.rsi} — confirmed after the leader.` },
+        { name: "Follower arms", symbol: "NEE", state: "armed", detail: `NEE at ${px(nee)}, ${zw(nee)}. Armed — fires only on its own confirmation.` },
       ],
     },
     {
@@ -245,11 +270,11 @@ export function powerChains(): PowerChain[] {
       leader: "MSFT",
       followers: ["CVX", "COP"],
       status: "armed",
-      reason: "MSFT is in a demand zone but has not confirmed yet — followers stay armed, nothing fires.",
+      reason: `MSFT ${px(msft)}, ${zw(msft)} — not in a demand zone, so the leader has not confirmed and followers stay armed, nothing fires.`,
       steps: [
-        { name: "Leader confirms", symbol: "MSFT", state: "waiting", detail: "MSFT $478.90, mid-zone. Waiting for a BOS confirmation." },
-        { name: "Follower arms", symbol: "CVX", state: "armed", detail: "CVX armed. Will check its own setup only after MSFT confirms." },
-        { name: "Follower arms", symbol: "COP", state: "armed", detail: "COP armed. Same rule." },
+        { name: "Leader confirms", symbol: "MSFT", state: "waiting", detail: `MSFT ${px(msft)}, ${zw(msft)}. Waiting for a BOS confirmation.` },
+        { name: "Follower arms", symbol: "CVX", state: "armed", detail: `CVX ${px(cvx)}, ${zw(cvx)}. Armed — fires only after MSFT confirms and its own setup confirms.` },
+        { name: "Follower arms", symbol: "COP", state: "armed", detail: `COP ${px(cop)}, ${zw(cop)}. Armed — same rule.` },
       ],
     },
     {
@@ -257,9 +282,9 @@ export function powerChains(): PowerChain[] {
       leader: "AMZN",
       followers: ["OXY", "SLB"],
       status: "cancelled",
-      reason: "AMZN broke below its demand zone — the leader failed, so the chain cancelled before any follower fired. That is the protection working.",
+      reason: `AMZN ${px(amzn)}, ${zw(amzn)} — no demand-zone setup, so the leader cannot confirm and the chain is cancelled before any follower fired. That is the protection working.`,
       steps: [
-        { name: "Leader confirms", symbol: "AMZN", state: "cancelled", detail: "AMZN closed below $218 demand-zone low. Leader failed." },
+        { name: "Leader confirms", symbol: "AMZN", state: "cancelled", detail: `AMZN ${px(amzn)}, ${zw(amzn)} — no demand-zone setup, so the leader failed to confirm.` },
         { name: "Follower arms", symbol: "OXY", state: "cancelled", detail: "Cancelled with the chain — no OXY trigger was sent." },
         { name: "Follower arms", symbol: "SLB", state: "cancelled", detail: "Cancelled with the chain — no SLB trigger was sent." },
       ],

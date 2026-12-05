@@ -4,6 +4,7 @@ Gate (QUALITY-BAR.md, "Process rule"): no fix or update ships unless
 **both** the automated smoke script and this checklist are green.
 
 - `bash tests/smoke.sh [BASE_URL]` — automated, run first. Must exit 0.
+- `bash tests/zones.sh` — zone invariants, run second. Must exit 0.
 - This file — live-browser click-through, run second. Check each box only
   on the live (or preview) URL you actually opened, and note the URL +
   date next to any failure.
@@ -20,7 +21,8 @@ after any change; do not assume the Dec 2 pass still holds.
 | # | Check | Covered by |
 |---|-------|------------|
 | A1 | Homepage HTTP 200 | smoke.sh |
-| A2 | Today's signals count > 0 (was 17 on Dec 2 + Dec 3 live fetch) — guards the `deriveZones` zone fix | smoke.sh |
+| A2 | Today's signals count > 0 (was 17 on Dec 2 + Dec 3 live fetch; 19 after the Dec 4 zone-overlap fix) — guards the `deriveZones` zone fix | smoke.sh |
+| A7 | Zone invariants: no overlapping zones, no signal inside its supply zone, labels match zoneLabel, Power-Chain figures match computed data | zones.sh |
 | A3 | "Data as of Nov 25, 2026." + "Sample data, not live quotes." + "~62 trading days" all on the page | smoke.sh |
 | A4 | Disclaimer "Signals only — not advice. Paper trading only; no live orders, ever." on the page | smoke.sh |
 | A5 | Top 20 Buy, Market regime, Virtual $100k paper account render | smoke.sh |
@@ -32,11 +34,14 @@ after any change; do not assume the Dec 2 pass still holds.
 - [ ] **B1 — Top 20 Buy is 20 rows, ranked.** Composite scores shown; spot-check
   one row against the stated weights (momentum 30%, value 20%, quality 20%,
   S&D setup 30%). All 20 verified Nov 29, 2026.
-- [ ] **B2 — Today's Buy Signals lists signals (expect 17 on current sample
-  data).** Each shows score, demand zone, entry / stop / target at R:R 2.5:1,
-  linkage state, regime, plain-language reason, "as of" stamp. If the list
-  is empty, STOP — the zone regression is back (see QUALITY-BAR.md,
-  open item 3); do not ship.
+- [ ] **B2 — Today's Buy Signals lists signals (expect 19 on current sample
+  data, after the Dec 4 zone-overlap fix; was 17).** Each shows score,
+  demand zone, entry / stop / target at R:R 2.5:1, linkage state, regime,
+  plain-language reason, "as of" stamp. Spot-check one signal's demand
+  zone against the S&D table — the price must NOT also sit inside its
+  supply zone (the Dec 4 bug: IPG and CVX did). If the list is empty,
+  STOP — the zone regression is back (see QUALITY-BAR.md, open item 3);
+  do not ship.
 - [ ] **B3 — Buy ticket price is correct.** Open a buy ticket for a stock
   ranked outside the top 60 (e.g. CSCO, ranked 145th on Nov 29) and confirm
   the price line matches the ticket's own stock, not another stock's price.
@@ -53,7 +58,13 @@ after any change; do not assume the Dec 2 pass still holds.
   say so in the report — do not silently "fix" sample data.
 - [ ] **B7 — Power-Chain states are reachable.** Leader-confirmed, armed,
   and cancelled chains each show their reason (NVDA→XOM/NEE confirmed,
-  MSFT→CVX/COP armed, AMZN→OXY/SLB cancelled on current data).
+  MSFT→CVX/COP armed, AMZN→OXY/SLB cancelled on current data). Every
+  figure in the cards must match the computed data: NVDA $186.40 in
+  demand zone $180.68–$187.48, score 58; XOM $151.20 in demand zone
+  $146.64–$151.82, RSI 56, a live signal; MSFT $478.90 mid-zone;
+  AMZN $232.10 mid-zone. If any figure disagrees with the S&D table,
+  STOP — the chain copy has gone stale again (see QUALITY-BAR.md,
+  open item 3).
 - [ ] **B8 — Walk-forward years genuinely differ.** Open the walk-forward view
   for a stock: Year 1 (Nov 2024–Oct 2025) and Year 2 (Nov 2025–Nov 2026)
   figures must NOT be byte-identical copies of the full-period row.
