@@ -16,6 +16,17 @@ import type { GttOrder, JournalEntry, Mode, Position, PowerChain, Stock } from "
 const DISCLAIMER =
   "InvestEasy is a facilitator tool, not advice. Signals show their rule basis; nothing here is a recommendation to buy or sell. Paper trading only — no broker is connected and no live order is ever placed. Past paper results do not guarantee future returns.";
 
+/* Money formatting — every $ figure renders with exactly 2 decimals.
+   Two paths used to drop the trailing zero: raw interpolation ("$322.3")
+   and toLocaleString with only maximumFractionDigits: 2 ("$151.2").
+   money() is for plain prices (no grouping, as prices already render);
+   moneyGrouped() is for account / cash / holdings totals (grouped
+   thousands, as they already render). Whole-dollar figures that
+   intentionally carry maximumFractionDigits: 0 ($100,000) are untouched. */
+const money = (n: number) => n.toFixed(2);
+const moneyGrouped = (n: number) =>
+  n.toLocaleString("en-CA", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
 const STRATEGIES = ["trend-following", "mean-reversion", "sd-breakout", "momentum"];
 const BACKTEST_STOCKS = ["NVDA", "AMZN", "MSFT", "GOOGL", "META", "AMD", "AVGO", "XOM", "CVX", "DIS"];
 
@@ -181,10 +192,10 @@ function TradeLevels({ entry, stop, target, rr }: { entry: number; stop: number;
     </div>
   );
   return (
-    <div className="trade-levels" role="group" aria-label={`Entry $${entry}, stop $${stop}, target $${target}, reward to risk ${rr} to 1`}>
-      {cell("Entry", `$${entry}`, "")}
-      {cell("Stop", `$${stop}`, "text-danger")}
-      {cell("Target", `$${target}`, "text-success")}
+    <div className="trade-levels" role="group" aria-label={`Entry $${money(entry)}, stop $${money(stop)}, target $${money(target)}, reward to risk ${rr} to 1`}>
+      {cell("Entry", `$${money(entry)}`, "")}
+      {cell("Stop", `$${money(stop)}`, "text-danger")}
+      {cell("Target", `$${money(target)}`, "text-success")}
       {cell("R:R", `${rr}:1`, "")}
     </div>
   );
@@ -226,14 +237,14 @@ function ZoneLadder({ s }: { s: Stock }) {
             aria-label carries the exact zones. */}
         <span className="badge bg-dark position-absolute text-nowrap" style={{ left: `clamp(48px, ${pricePos}%, calc(100% - 48px))`, transform: "translateX(-50%)" }}>▼ ${s.price.toFixed(2)}</span>
       </div>
-      <div className="d-flex" style={{ height: 14 }} role="img" aria-label={`Demand zone $${s.demandLow} to $${s.demandHigh}, supply zone $${s.supplyLow} to $${s.supplyHigh}, price $${s.price.toFixed(2)}`}>
+      <div className="d-flex" style={{ height: 14 }} role="img" aria-label={`Demand zone $${money(s.demandLow)} to $${money(s.demandHigh)}, supply zone $${money(s.supplyLow)} to $${money(s.supplyHigh)}, price $${s.price.toFixed(2)}`}>
         <div className="bg-success" style={{ width: pct(s.demandHigh - s.demandLow) }} />
         <div className="bg-secondary opacity-25" style={{ width: pct(s.supplyLow - s.demandHigh) }} />
         <div className="bg-danger" style={{ width: pct(s.supplyHigh - s.supplyLow) }} />
       </div>
       <div className="d-flex justify-content-between small text-muted flex-wrap gap-2">
-        <span className="text-nowrap">Demand ${s.demandLow}–${s.demandHigh}</span>
-        <span className="text-nowrap">Supply ${s.supplyLow}–${s.supplyHigh}</span>
+        <span className="text-nowrap">Demand ${money(s.demandLow)}–${money(s.demandHigh)}</span>
+        <span className="text-nowrap">Supply ${money(s.supplyLow)}–${money(s.supplyHigh)}</span>
       </div>
       <p className="small text-muted mt-2 mb-0">{positionText}</p>
     </div>
@@ -944,7 +955,7 @@ export default function Home() {
             <strong className="d-lg-none me-1">InvestEasy</strong>
             <span className="badge bg-success d-none d-md-inline">Paper-only</span>
             <span className="badge bg-primary d-none d-md-inline">US + Canada</span>
-            <span className="text-muted small d-none d-md-inline">Data as of {DATA_AS_OF}</span>
+            <span className="text-muted small d-none d-md-inline">{`Data as of ${DATA_AS_OF}`}</span>
             <div className="ms-auto d-flex align-items-center gap-2">
               <button className="btn btn-sm btn-outline-secondary" onClick={cycleTheme} aria-label="Cycle colour theme" title="Cycle theme: Auto → Light → Dark">
                 Theme: {themeLabel}
@@ -994,7 +1005,7 @@ export default function Home() {
               <h2 className="h6 text-muted mt-4 mb-2">At a glance</h2>
               <div className="row g-3 mb-3">
                 <div className="col-md-4"><div className="card card-lift h-100"><div className="card-body"><h2 className="h6">Market regime</h2><Gauge pct={uptrendPct} label={regime.label} sub={regime.detail} /></div></div></div>
-                <div className="col-md-4"><div className="card card-lift h-100"><div className="card-body"><h2 className="h6">Paper account</h2><p className="mb-1 fw-bold">${accountValue.toLocaleString("en-CA", { maximumFractionDigits: 2 })} <small className="text-muted">(${(accountValue * FX_CAD_PER_USD).toLocaleString("en-CA", { maximumFractionDigits: 0 })} CAD)</small></p><p className="text-muted small mb-2">Cash ${cash.toLocaleString("en-CA", { maximumFractionDigits: 2 })} · Virtual $100k start</p><button className="btn btn-sm btn-success" onClick={() => setView("paper")}>Open paper trading →</button></div></div></div>
+                <div className="col-md-4"><div className="card card-lift h-100"><div className="card-body"><h2 className="h6">Paper account</h2><p className="mb-1 fw-bold">${moneyGrouped(accountValue)} <small className="text-muted">(${(accountValue * FX_CAD_PER_USD).toLocaleString("en-CA", { maximumFractionDigits: 0 })} CAD)</small></p><p className="text-muted small mb-2">Cash ${moneyGrouped(cash)} · Virtual $100k start</p><button className="btn btn-sm btn-success" onClick={() => setView("paper")}>Open paper trading →</button></div></div></div>
                 <div className="col-md-4"><div className="card card-lift h-100"><div className="card-body"><h2 className="h6">Today&apos;s signals</h2><p className="mb-1 fw-bold">{signals.length} buy signals from the Top 500</p>
                   {/* Bar height 22px with the count inside any segment wide
                       enough to hold it (≥5%): the benchmark wants a visible
@@ -1012,7 +1023,7 @@ export default function Home() {
               </div>
 
               <div className="alert alert-info small mb-0">
-                <strong>Data as of {DATA_AS_OF}.</strong> Sample data, not live quotes.
+                <strong>{`Data as of ${DATA_AS_OF}.`}</strong> Sample data, not live quotes.
                 <details className="mt-1">
                   <summary>Learn more</summary>
                   <span>Daily bars cover only ~62 trading days (~3 months, Aug 28 – Nov 25, 2026) because the free quote source serves that much. The 2-year validation runs on real monthly bars (Nov 2024 – Nov 2026) with weekly bars for walk-forward. Both ranges are stated wherever they are used. A deeper daily data source is still needed for a true 2-year daily test.</span>
@@ -1052,7 +1063,7 @@ export default function Home() {
                           <td><button type="button" className="btn btn-link p-0 fw-bold" onClick={() => openStock(s.symbol, "top20")} aria-label={`View ${s.symbol} details`} title={`View ${s.symbol} details`}>{s.symbol}</button> <span className="text-muted small">{s.name}</span><br /><span className="badge bg-light text-dark">{s.sector} · {s.country}</span></td>
                           <td style={{ minWidth: 130 }}><strong>{s.score}</strong><ScoreBar v={s.score} /><span className="small text-muted">M{s.momentum} · V{s.value} · Q{s.quality} · S&amp;D{s.sdSetup}</span></td>
                           <td>${s.price.toFixed(2)}<br /><span className={s.price >= s.prevClose ? "text-success small text-nowrap" : "text-danger small text-nowrap"}>{s.price >= s.prevClose ? "▲" : "▼"} vs prev close</span></td>
-                          <td><ZoneBadge zone={s.zone} /><br /><span className="small text-muted">D ${s.demandLow}–${s.demandHigh}</span></td>
+                          <td><ZoneBadge zone={s.zone} /><br /><span className="small text-muted">D ${money(s.demandLow)}–${money(s.demandHigh)}</span></td>
                           <td>{s.rsi}</td>
                           <td>{s.trend === "up" ? "▲ Up" : s.trend === "down" ? "▼ Down" : "— Flat"}</td>
                           <td><Spark symbol={s.symbol} price={s.price} /></td>
@@ -1097,7 +1108,7 @@ export default function Home() {
                             <td><button type="button" className="btn btn-link p-0 fw-bold" onClick={() => openStock(s.symbol, "top500")} aria-label={`View ${s.symbol} details`} title={`View ${s.symbol} details`}>{s.symbol}</button> <span className="text-muted small">{s.name}</span><br /><span className="badge bg-light text-dark">{s.sector} · {s.country}</span></td>
                             <td style={{ minWidth: 130 }}><strong>{s.score}</strong><ScoreBar v={s.score} /><span className="small text-muted">M{s.momentum} · V{s.value} · Q{s.quality} · S&amp;D{s.sdSetup}</span></td>
                             <td>${s.price.toFixed(2)}<br /><span className={s.price >= s.prevClose ? "text-success small text-nowrap" : "text-danger small text-nowrap"}>{s.price >= s.prevClose ? "▲" : "▼"} vs prev close</span></td>
-                            <td><ZoneBadge zone={s.zone} /><br /><span className="small text-muted">D ${s.demandLow}–${s.demandHigh}</span></td>
+                            <td><ZoneBadge zone={s.zone} /><br /><span className="small text-muted">D ${money(s.demandLow)}–${money(s.demandHigh)}</span></td>
                             <td>{s.rsi}</td>
                             <td>{s.trend === "up" ? "▲ Up" : s.trend === "down" ? "▼ Down" : "— Flat"}</td>
                             <td><Spark symbol={s.symbol} price={s.price} /></td>
@@ -1128,7 +1139,7 @@ export default function Home() {
                 <h2 className="h4 mb-0">Today&apos;s Buy Signals — US &amp; Canada</h2>
                 <button className="btn btn-primary btn-sm" onClick={() => { setRecomputedAt(new Date().toLocaleString("en-CA", { timeZone: "America/Toronto" }).replace(/\.$/, "")); pushToast(`Signals re-checked against the bundled sample as of ${DATA_AS_OF} — ${signals.length} signals pass the rules. No live feed to refresh from.`, "info"); }}>Recompute now</button>
               </div>
-              <p className="text-muted">US + Canada only — NYSE, Nasdaq &amp; TSX. As of {DATA_AS_OF} · computed from the bundled sample, not a live feed{recomputedAt ? ` · recomputed ${recomputedAt}` : ""}. Score ≥ 45, in a BOS-confirmed demand zone, and the long supply/demand setup must still pass on recompute. Signals only — no live orders. Click a symbol for its detail view.</p>
+              <p className="text-muted">US + Canada only — NYSE, Nasdaq &amp; TSX. {`As of ${DATA_AS_OF}`} · computed from the bundled sample, not a live feed{recomputedAt ? ` · recomputed ${recomputedAt}` : ""}. Score ≥ 45, in a BOS-confirmed demand zone, and the long supply/demand setup must still pass on recompute. Signals only — no live orders. Click a symbol for its detail view.</p>
               <div className="row g-2 mb-3">
                 <div className="col-md-6"><input className="form-control" type="search" placeholder="Search signals by symbol…" value={sigSearch} onChange={(e) => setSigSearch(e.target.value)} aria-label="Search buy signals" /></div>
                 <div className="col-md-6 d-flex align-items-center"><span className="small text-muted">{filteredSignals.length} of {signals.length} signals shown</span></div>
@@ -1152,7 +1163,7 @@ export default function Home() {
                           <span className="badge bg-primary text-nowrap">Score {s.score}</span>
                         </div>
                         <p className="small mb-1">Momentum {s.scoreBreakdown.momentum} · Value {s.scoreBreakdown.value} · Quality {s.scoreBreakdown.quality} · S&amp;D {s.scoreBreakdown.sdSetup}</p>
-                        <p className="small mb-1">Demand zone ${s.demandLow}–${s.demandHigh}</p>
+                        <p className="small mb-1">Demand zone ${money(s.demandLow)}–${money(s.demandHigh)}</p>
                         <TradeLevels entry={s.entry} stop={s.stop} target={s.target} rr={s.rr} />
                         <p className="small mb-1"><LinkageBadge linkage={s.linkage} />{s.linkage !== "none" && <span> — {s.linkageNote}</span>} <span className="text-muted">· Regime: {s.regime}</span></p>
                         <p className="small mb-1">{s.reason}</p>
@@ -1236,8 +1247,8 @@ export default function Home() {
                           <td><button type="button" className="btn btn-link p-0 fw-bold" onClick={() => openStock(s.symbol, "supply")} aria-label={`View ${s.symbol} details`} title={`View ${s.symbol} details`}>{s.symbol}</button></td>
                           <td><ZoneBadge zone={s.zone} /></td>
                           <td>${s.price.toFixed(2)}</td>
-                          <td className="text-nowrap">${s.demandLow} – ${s.demandHigh}</td>
-                          <td className="text-nowrap">${s.supplyLow} – ${s.supplyHigh}</td>
+                          <td className="text-nowrap">${money(s.demandLow)} – ${money(s.demandHigh)}</td>
+                          <td className="text-nowrap">${money(s.supplyLow)} – ${money(s.supplyHigh)}</td>
                           <td><ScoreBar v={s.sdSetup} /><span className="small">{s.sdSetup}/100</span></td>
                         </tr>
                       ))}
@@ -1264,7 +1275,7 @@ export default function Home() {
                     <h3 className="h6">Supply &amp; demand zones</h3>
                     <p className="mb-2"><ZoneBadge zone={detailStock.zone} /> <span className="small text-muted ms-1">{detailStock.bosConfirmed ? "BOS confirmed — this zone is trusted (price broke the prior swing high and rallied ≥2% above the demand zone)." : "BOS not confirmed — the zone is shown but not trusted yet (no break of structure behind it)."}</span></p>
                     <ZoneLadder s={detailStock} />
-                    <p className="small text-muted mt-3 mb-0">Zones come from the stock&apos;s own daily bars (~62 bars, Aug 28 – Nov 25, 2026): demand at the window low, supply at the window high, each at most 4% wide and narrowed when the range is tight so the two zones can never overlap. As of {DATA_AS_OF} · sample data, not live quotes.</p>
+                    <p className="small text-muted mt-3 mb-0">Zones come from the stock&apos;s own daily bars (~62 bars, Aug 28 – Nov 25, 2026): demand at the window low, supply at the window high, each at most 4% wide and narrowed when the range is tight so the two zones can never overlap. {`As of ${DATA_AS_OF}`} · sample data, not live quotes.</p>
                   </div></div>
                 </div>
                 <div className="col-md-6">
@@ -1272,7 +1283,7 @@ export default function Home() {
                     <h3 className="h6">Score &amp; setup</h3>
                     <p className="mb-1"><strong>{detailStock.score}</strong> <span className="small text-muted">M{detailStock.momentum} · V{detailStock.value} · Q{detailStock.quality} · S&amp;D{detailStock.sdSetup}</span></p>
                     <ScoreBar v={detailStock.score} />
-                    <p className="small mb-1 mt-2">RSI {detailStock.rsi} · Trend {detailStock.trend === "up" ? "▲ Up" : detailStock.trend === "down" ? "▼ Down" : "— Flat"} · Beta {detailStock.beta} · Div yield {detailStock.divYield}% · Market cap ${detailStock.marketCapB}B</p>
+                    <p className="small mb-1 mt-2">RSI {detailStock.rsi} · Trend {detailStock.trend === "up" ? "▲ Up" : detailStock.trend === "down" ? "▼ Down" : "— Flat"} · Beta {detailStock.beta} · Div yield {detailStock.divYield}% · Market cap ${detailStock.marketCapB.toFixed(2)}B</p>
                     <p className="small mb-1">S&amp;D setup score {detailStock.sdSetup}/100</p>
                     <Spark symbol={detailStock.symbol} price={detailStock.price} width={260} height={72} />
                     <p className="small text-muted mb-0">2-year monthly path, Nov 2024 – Nov 2026.</p>
@@ -1282,7 +1293,7 @@ export default function Home() {
               {detailSignal && (
                 <div className="card mt-3"><div className="card-body">
                   <h3 className="h6">Today&apos;s buy signal — {detailSignal.symbol}</h3>
-                  <p className="small mb-1">Demand zone ${detailSignal.demandLow}–${detailSignal.demandHigh}</p>
+                  <p className="small mb-1">Demand zone ${money(detailSignal.demandLow)}–${money(detailSignal.demandHigh)}</p>
                   <TradeLevels entry={detailSignal.entry} stop={detailSignal.stop} target={detailSignal.target} rr={detailSignal.rr} />
                   <p className="small mb-1"><LinkageBadge linkage={detailSignal.linkage} />{detailSignal.linkage !== "none" && <span> — {detailSignal.linkageNote}</span>} <span className="text-muted">· Regime: {detailSignal.regime}</span></p>
                   <p className="small mb-1">{detailSignal.reason}</p>
@@ -1540,7 +1551,7 @@ export default function Home() {
                 <div className="col-md-4"><div className="card card-lift"><div className="card-body">
                   <h3 className="h6">Buy (paper)</h3>
                   <p className="small text-muted">Open a buy ticket — pick the stock, amount and account, then confirm. Nothing is a live order.</p>
-                  <p className="small mb-2">Cash available: ${cash.toLocaleString("en-CA", { maximumFractionDigits: 2 })}</p>
+                  <p className="small mb-2">Cash available: ${moneyGrouped(cash)}</p>
                   <button className="btn btn-success w-100" onClick={() => openBuyModal("NVDA", "1000")}>Open buy ticket</button>
                 </div></div></div>
                 <div className="col-md-4"><div className="card card-lift"><div className="card-body">
@@ -1550,7 +1561,7 @@ export default function Home() {
                   {gtts.length > 0 && (
                     <ul className="small mt-2 mb-0">
                       {gtts.map((g) => (
-                        <li key={g.id}>{g.symbol}: trigger ${g.trigger} → target ${g.target} / stop ${g.stop} · <span className="badge bg-primary">{g.status}</span> · {g.created}</li>
+                        <li key={g.id}>{g.symbol}: trigger $${money(g.trigger)} → target $${money(g.target)} / stop $${money(g.stop)} · <span className="badge bg-primary">{g.status}</span> · {g.created}</li>
                       ))}
                     </ul>
                   )}
@@ -1642,8 +1653,8 @@ export default function Home() {
                         <td>{r.paper ? r.shares.toFixed(4) : r.shares}</td>
                         <td>${r.avgCost.toFixed(2)}</td>
                         <td>${r.price.toFixed(2)}</td>
-                        <td>${r.value.toLocaleString("en-CA", { maximumFractionDigits: 2 })}</td>
-                        <td>${(r.value * FX_CAD_PER_USD).toLocaleString("en-CA", { maximumFractionDigits: 2 })}</td>
+                        <td>${moneyGrouped(r.value)}</td>
+                        <td>${moneyGrouped(r.value * FX_CAD_PER_USD)}</td>
                         <td>{r.account}</td>
                       </tr>
                     ))}
@@ -1652,8 +1663,8 @@ export default function Home() {
               </div>
               <div className="card"><div className="card-body">
                 <h3 className="h6">Console-style report</h3>
-                <p className="small mb-1">Holdings value (USD): ${pfConsoleTotalUsd.toLocaleString("en-CA", { maximumFractionDigits: 2 })}{pfAccount !== "all" ? ` — ${pfAccount} only` : ""} · (CAD): ${(pfConsoleTotalUsd * FX_CAD_PER_USD).toLocaleString("en-CA", { maximumFractionDigits: 2 })}</p>
-                <p className="small mb-1">Paper account value: ${accountValue.toLocaleString("en-CA", { maximumFractionDigits: 2 })} (cash ${cash.toLocaleString("en-CA", { maximumFractionDigits: 2 })} + positions ${portfolioValue.toLocaleString("en-CA", { maximumFractionDigits: 2 })})</p>
+                <p className="small mb-1">Holdings value (USD): ${moneyGrouped(pfConsoleTotalUsd)}{pfAccount !== "all" ? ` — ${pfAccount} only` : ""} · (CAD): ${moneyGrouped(pfConsoleTotalUsd * FX_CAD_PER_USD)}</p>
+                <p className="small mb-1">Paper account value: ${moneyGrouped(accountValue)} (cash ${moneyGrouped(cash)} + positions ${moneyGrouped(portfolioValue)})</p>
                 <p className="small mb-0">Tax shape (Canada): TFSA — tax-free growth; RRSP — tax-deferred; Non-registered — capital gains / dividends taxable. This is a tracker, not tax advice.</p>
               </div></div>
               <Disclaimer />

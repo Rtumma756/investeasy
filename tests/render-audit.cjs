@@ -2,7 +2,10 @@
 // Clicks through every view at one viewport width, measures page-level
 // horizontal overflow, flags elements sticking out past the viewport, and
 // screenshots each view for eyeballing. Exits 1 on any overflow, sticking
-// element, clipped ZoneLadder badge, or nav failure.
+// element, clipped ZoneLadder badge, nav failure, $ figure with exactly
+// 1 decimal ("$322.3" — Dec 6 tiny-fix round), footer text flush against
+// its scrim panel (Home), or a missing carousel below the mobile
+// breakpoint (Learn + Backtest views).
 //
 // Usage:
 //   node tests/render-audit.cjs [BASE_URL] [WIDTH] [OUT_DIR]
@@ -123,12 +126,40 @@ async function measureBadge(page) {
       }
       await page.waitForTimeout(900);
       const m = await measurePage(page);
+      // Dec 6 tiny-fix round: no $ figure with exactly 1 decimal
+      // ("$322.3", "$151.2") anywhere on the rendered view.
+      const moneyBad = await page.evaluate(() => {
+        const t = document.body.innerText || '';
+        const hits = t.match(/\$\d[\d,]*\.\d(?!\d)/g);
+        return hits ? [...new Set(hits)].slice(0, 5) : [];
+      });
+      // Footer text must sit inset from its scrim panel (Home only), and
+      // the carousels must render with dots + a directional slide class
+      // below the mobile breakpoint (Learn + Backtest views).
+      let footerInset = null;
+      if (label === 'Home') {
+        footerInset = await page.evaluate(() => {
+          const f = document.querySelector('.app-content > footer');
+          const p = f && f.querySelector('p');
+          if (!f || !p) return null;
+          return Math.round(p.getBoundingClientRect().left - f.getBoundingClientRect().left);
+        });
+      }
+      let carousel = null;
+      if (label === 'Learn & Brokers' || label === 'Backtest & Time Machine') {
+        carousel = await page.evaluate(() => {
+          const slide = document.querySelector('.carousel-slide');
+          return { dots: document.querySelectorAll('.carousel-dot').length, cls: slide ? slide.className : null };
+        });
+      }
       const slug = label.toLowerCase().replace(/[^a-z0-9]+/g, '-');
       await page.screenshot({ path: `${OUT}/${WIDTH}-${slug}.png`, fullPage: true });
       report.push({ view: label, ...m });
-      const ok = m.overflowPx === 0 && m.badCount === 0;
+      const ok = m.overflowPx === 0 && m.badCount === 0 && moneyBad.length === 0
+        && (footerInset === null || footerInset >= 8)
+        && (carousel === null || (carousel.dots > 0 && /slide-(next|prev)/.test(carousel.cls || '')));
       if (!ok) failures++;
-      console.log(`${WIDTH}px ${label}: ${ok ? 'OK' : 'FAIL'} overflow=${m.overflowPx}px sticking=${m.badCount}`);
+      console.log(`${WIDTH}px ${label}: ${ok ? 'OK' : 'FAIL'} overflow=${m.overflowPx}px sticking=${m.badCount}${moneyBad.length ? ' 1-decimal-$=' + moneyBad.join(',') : ''}${footerInset !== null ? ' footer-inset=' + footerInset + 'px' : ''}${carousel ? ' carousel-dots=' + carousel.dots + ' ' + carousel.cls : ''}`);
       m.bad.forEach((b) => console.log('   STICKING: ' + b));
     }
 
@@ -142,10 +173,17 @@ async function measureBadge(page) {
         await page.waitForTimeout(900);
         const m = await measurePage(page);
         const b = await measureBadge(page);
+        // Dec 6 tiny-fix round: no 1-decimal $ figure on the detail view
+        // either (TradeLevels strip + ZoneLadder live here).
+        const moneyBad = await page.evaluate(() => {
+          const t = document.body.innerText || '';
+          const hits = t.match(/\$\d[\d,]*\.\d(?!\d)/g);
+          return hits ? [...new Set(hits)].slice(0, 5) : [];
+        });
         await page.screenshot({ path: `${OUT}/${WIDTH}-stock-${sym.toLowerCase()}.png`, fullPage: true });
-        const ok = m.overflowPx === 0 && m.badCount === 0 && b.badge && !b.badge.clipped;
+        const ok = m.overflowPx === 0 && m.badCount === 0 && b.badge && !b.badge.clipped && moneyBad.length === 0;
         if (!ok) failures++;
-        console.log(`${WIDTH}px stock ${sym} detail: ${ok ? 'OK' : 'FAIL'} overflow=${m.overflowPx}px badge=${JSON.stringify(b.badge)}`);
+        console.log(`${WIDTH}px stock ${sym} detail: ${ok ? 'OK' : 'FAIL'} overflow=${m.overflowPx}px badge=${JSON.stringify(b.badge)}${moneyBad.length ? ' 1-decimal-$=' + moneyBad.join(',') : ''}`);
         report.push({ view: `Stock detail (${sym})`, ...m, ...b });
       } catch (e) {
         failures++;

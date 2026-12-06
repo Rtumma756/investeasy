@@ -214,6 +214,51 @@ Built Nov 28, 2026. Free tool for his own investing — US + Canada stocks.
     toast wording, bar values, outline colour) + dark-mode
     outline-primary #6ea8fe — all locally, before deploy. Live probe
     + parent UAT + his phone test follow after deploy.
+16. **Tiny-fix round, Dec 6, 2026** (parent UAT of 7c4f834: 5/7 pass,
+    2 mobile-only items unverified at desktop width). Three nits, no
+    new features: (a) money figures dropped the trailing zero — CSCO
+    detail "Supply $312.98–$322.3", XOM signal strip "$151.2". Two
+    root causes: raw number interpolation in `TradeLevels`
+    (entry/stop/target), `ZoneLadder` (demand/supply labels +
+    aria-label), the Top 20 / Top 500 "D …" sub-lines, the
+    signals-card and stock-detail demand-zone lines, the S&D table
+    zone columns, and the GTT list; plus `toLocaleString("en-CA",
+    { maximumFractionDigits: 2 })` with no minimum on account / cash /
+    holdings totals. Fix: shared `money()` (toFixed(2)) and
+    `moneyGrouped()` (en-CA, min 2 / max 2) in `app/page.tsx`, used at
+    every $ call site. The intentional whole-dollar
+    `maximumFractionDigits: 0` figures ($100,000) are untouched.
+    (b) "Data as ofNov 25, 2026" — the space was a trailing space in
+    bare JSX text, separated from the date by React's `<!-- -->`
+    hydration marker, so text extraction could drop it (the served
+    HTML and the visual render both had the space). All four "as of"
+    phrases now render as single template-literal expressions.
+    (c) footer line slightly clipped at its left edge — the footer
+    scrim panel had zero padding, so the text sat flush against the
+    panel edge; the footer now has its own padding rule (0.75rem
+    sides, 0.5rem bottom) in `globals.css`, separate from the shared
+    scrim selector list. Confirmed, not a defect: the carousels DO
+    render below the mobile breakpoint — Learn (8 lessons) and
+    Backtest deep-dives (4) both show Previous / Next + dots at 390px
+    (render-audit screenshots) with directional slide-in animation
+    (ui-round-probe Fix 6: slide-next + slide-in-right after Next);
+    the mobile nav scroll-into-view applies to the `d-lg-none`
+    mobile nav strip (ui-round-probe Fix 5: Journal button centred +
+    aria-current). Regression guards: render-audit now scans every
+    rendered view + both stock details for a 1-decimal $ figure,
+    checks the footer inset ≥ 8px on Home, and checks carousel dots +
+    directional slide class on Learn / Backtest; smoke.sh now fails
+    on a 1-decimal $ figure or "as ofNov" in the live homepage text,
+    plus a source guard against bare `as of {DATA_AS_OF}` JSX text.
+    Gate: tsc clean; build clean; zones green (19 signals); smoke
+    16/16 locally (13 prior + 1-decimal-$ scan + as-ofNov check +
+    source guard); render audit green at 390px + 1280px locally (0
+    page errors; footer inset 12px both widths; carousels 4 + 8 dots
+    with slide-next); ui-round-probe 11/11 locally (strip cells now
+    $391.96 / $382.56 / $415.46 — all 2 decimals). CSCO detail
+    re-checked directly: Supply $312.98–$322.30, Market cap $384.70B,
+    zero 1-decimal $ figures on the view. Live probe + parent UAT +
+    his phone test follow after deploy.
 
 ## Known artefacts and open items (not bugs to fix silently)
 

@@ -30,6 +30,10 @@ clean, zones green (19 signals), smoke 13/13, render audit green at
 check — all locally, before deploy; live probe + parent UAT + phone
 test follow after deploy.
 Re-run this list after any change; do not assume the Dec 2 pass still holds.
+Tiny-fix round Dec 6, 2026 (parent UAT of 7c4f834): money 2-decimals,
+as-of spacing, footer inset — suites green locally (smoke 16/16,
+zones 19 signals, render audit 390px + 1280px, ui-round-probe 11/11);
+live probe + parent UAT + phone test follow after deploy.
 
 ## Automated (smoke.sh)
 

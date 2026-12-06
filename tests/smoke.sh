@@ -72,6 +72,33 @@ check "Data as-of date disclosed (Nov 25, 2026)" has "Data as of Nov 25, 2026."
 check "Sample-data disclosure present" has "Sample data, not live quotes."
 check "Daily-bar limit disclosed (~62 trading days)" has "~62 trading days"
 
+# --- Dec 6 tiny-fix round: money figures + as-of spacing must not regress ---
+# A $ figure with exactly one decimal digit ("$322.3", "$151.2") is a
+# formatting bug — every money figure renders with exactly 2 decimals.
+if grep -qE '\$[0-9][0-9,]*\.[0-9]([^0-9]|$)' "$text"; then
+  fail=$((fail + 1)); echo "FAIL: 1-decimal dollar figure on the homepage: $(grep -oE '\$[0-9][0-9,]*\.[0-9]([^0-9]|$)' "$text" | head -n 3 | tr '\n' ' ')"
+else
+  pass=$((pass + 1)); echo "PASS: No 1-decimal dollar figure on the homepage"
+fi
+# The as-of date must keep its space ("as ofNov" is the run-together form).
+if grep -q "as ofNov" "$text"; then
+  fail=$((fail + 1)); echo "FAIL: run-together date 'as ofNov' on the homepage"
+else
+  pass=$((pass + 1)); echo "PASS: No run-together 'as ofNov' date"
+fi
+# Source guard: the as-of date must render as one template-literal
+# expression, never as bare JSX text ("Data as of {DATA_AS_OF}") — the
+# trailing space in bare JSX text is separated from the date by React's
+# <!-- --> marker and text extraction can drop it ("as ofNov"). Skipped
+# when run away from the repo checkout.
+if [ -f app/page.tsx ]; then
+  if grep -q 'as of {DATA_AS_OF}' app/page.tsx; then
+    fail=$((fail + 1)); echo "FAIL: bare JSX 'as of {DATA_AS_OF}' in app/page.tsx — render it as one template literal"
+  else
+    pass=$((pass + 1)); echo "PASS: as-of date renders as one expression in source"
+  fi
+fi
+
 # --- Facilitator / paper-only disclaimer (standing rules 2–3) ---
 check "Disclaimer present (not advice / paper trading only)" has "Signals only — not advice. Paper trading only; no live orders, ever."
 

@@ -67,6 +67,16 @@ body {
   border-radius: 0.5rem;
 }
 
+/* Footer inset: the scrim panel above deliberately adds no padding, so the
+   footer text sat flush against the panel's left edge and read as slightly
+   clipped. Inset it like every other panel (top padding still comes from
+   the footer's own pt-3 class). */
+.app-content > footer {
+  padding-left: 0.75rem;
+  padding-right: 0.75rem;
+  padding-bottom: 0.5rem;
+}
+
 /* The verdict-bar line ("● N pass · ● N watch · ● N fail") carries Bootstrap
    semantic-colour text: amber is only ~1.6:1 on any light background, and
    green needs a near-pure-white background to stay ≥4.5:1, so this one line
