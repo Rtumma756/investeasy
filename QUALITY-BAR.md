@@ -282,8 +282,15 @@ Built Nov 28, 2026. Free tool for his own investing — US + Canada stocks.
     Gate: tsc clean; build clean (routes `/` + `/app`); smoke 25/25
     (hero 8 + /app 17); zones green (19 signals); render audit green
     at 390px + 1280px locally (hero + all 13 views + XOM/BA detail,
-    0 page errors); ui-round-probe 11/11. Live probe + parent UAT +
-    his phone test follow after deploy.
+    0 page errors); ui-round-probe 11/11. Live: deployment
+    dpl_9K8SvrwGiGDRkFiZxuCa9hhX1wRB (commit 8c629f9) READY; live
+    smoke 25/25 green; live hero confirmed via fetch (headline, 19
+    signals, regime, top 3, features, 3 steps, free note, closing CTA).
+    Live render audit could NOT run from this sandbox — headless
+    Chromium hits ERR_TUNNEL_CONNECTION_FAILED reaching the live site
+    (curl + the runtime fetcher reach it fine; the identical production
+    build passed the audit locally at both widths). Parent UAT + his
+    phone test still owed.
 
 ## Known artefacts and open items (not bugs to fix silently)
 
