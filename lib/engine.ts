@@ -72,7 +72,13 @@ export function todaysSignals(stocks: Stock[], regimeLabel: string): Signal[] {
         linkage,
         linkageNote,
         regime: regimeLabel,
-        reason: `${s.symbol} is in a demand zone ($${s.demandLow}–$${s.demandHigh}) after a break of structure, with a composite score of ${s.score}/100 (momentum ${s.momentum}, S&D setup ${s.sdSetup}). Entry near $${entry}, stop below the zone at $${stop}, target $${target} for ${rr}:1 reward:risk.`,
+        /* The reason states only what the card does not already show: the
+           break of structure and the score behind it. Zone, entry, stop and
+           target live in the card's own levels strip, so restating them here
+           tripled every number on the card (Dec 6 UI round). Genie quotes
+           entry/stop/target itself before the reason, so it reads clean
+           there too. */
+        reason: `${s.symbol} is in a demand zone after a break of structure, with a composite score of ${s.score}/100 (momentum ${s.momentum}, S&D setup ${s.sdSetup}).`,
         caution,
         isNewToday: i % 3 === 0,
       };

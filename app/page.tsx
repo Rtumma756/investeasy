@@ -53,12 +53,16 @@ function Disclaimer() {
 function useCarousel(count: number) {
   const [idx, setIdx] = useState(0);
   const [dragging, setDragging] = useState(false);
+  /* Direction of travel, for the slide-in animation: the content enters from
+     the side you moved toward (Framer lesson — motion should follow the
+     gesture, not snap). next/prev set it; go() compares with the current step. */
+  const [dir, setDir] = useState<1 | -1>(1);
   const safe = Math.max(0, Math.min(idx, Math.max(count - 1, 0)));
   const touchXRef = useRef<number | null>(null);
   const dragRef = useRef<{ x: number; active: boolean; id: number } | null>(null);
-  const next = () => setIdx((i) => Math.min(i + 1, Math.max(count - 1, 0)));
-  const prev = () => setIdx((i) => Math.max(i - 1, 0));
-  const go = (i: number) => setIdx(Math.max(0, Math.min(i, Math.max(count - 1, 0))));
+  const next = () => { setDir(1); setIdx((i) => Math.min(i + 1, Math.max(count - 1, 0))); };
+  const prev = () => { setDir(-1); setIdx((i) => Math.max(i - 1, 0)); };
+  const go = (i: number) => { setDir(i >= safe ? 1 : -1); setIdx(Math.max(0, Math.min(i, Math.max(count - 1, 0)))); };
   const onTouchStart = (e: React.TouchEvent) => { touchXRef.current = e.touches[0].clientX; };
   const onTouchEnd = (e: React.TouchEvent) => {
     if (touchXRef.current === null) return;
@@ -101,7 +105,7 @@ function useCarousel(count: number) {
     }
   };
   const onPointerCancel = () => { dragRef.current = null; setDragging(false); };
-  return { idx: safe, dragging, next, prev, go, onTouchStart, onTouchEnd, onKeyDown, onPointerDown, onPointerMove, onPointerUp, onPointerCancel };
+  return { idx: safe, dir, dragging, next, prev, go, onTouchStart, onTouchEnd, onKeyDown, onPointerDown, onPointerMove, onPointerUp, onPointerCancel };
 }
 
 function CarouselNav({ label, count, c }: { label: string; count: number; c: ReturnType<typeof useCarousel> }) {
@@ -160,6 +164,41 @@ function ZoneBadge({ zone }: { zone: Stock["zone"] }) {
   if (zone === "demand") return <span className="badge bg-success">Demand zone</span>;
   if (zone === "supply") return <span className="badge bg-danger">Supply zone</span>;
   return <span className="badge bg-secondary">Mid-range</span>;
+}
+
+/* Entry / stop / target as a labelled strip — the numbers a signal is acted
+   on, unmistakable at a glance (UpTicker lesson: a compact screen puts the
+   action numbers first, not buried in running text). The zone range lives in
+   the line above the strip; the reason below it carries the break of
+   structure and the score, not the same numbers a third time. Used by the
+   signals cards and the stock detail signal card, so both render the levels
+   identically — one source of truth for how levels look. */
+function TradeLevels({ entry, stop, target, rr }: { entry: number; stop: number; target: number; rr: number }) {
+  const cell = (label: string, value: string, cls: string) => (
+    <div className="trade-level">
+      <span className="trade-level-label">{label}</span>
+      <strong className={cls}>{value}</strong>
+    </div>
+  );
+  return (
+    <div className="trade-levels" role="group" aria-label={`Entry $${entry}, stop $${stop}, target $${target}, reward to risk ${rr} to 1`}>
+      {cell("Entry", `$${entry}`, "")}
+      {cell("Stop", `$${stop}`, "text-danger")}
+      {cell("Target", `$${target}`, "text-success")}
+      {cell("R:R", `${rr}:1`, "")}
+    </div>
+  );
+}
+
+/* Linkage as a compact badge: the state is the signal; the note explains it
+   only when there is a chain to explain. "Standalone" needs no note — the
+   old "No chain link — standalone supply/demand setup." repeated identically
+   on 18 of 19 cards. */
+function LinkageBadge({ linkage }: { linkage: string }) {
+  if (linkage === "confirmed") return <span className="badge bg-success">Chain-confirmed</span>;
+  if (linkage === "armed") return <span className="badge bg-warning text-dark">Armed</span>;
+  if (linkage === "cancelled") return <span className="badge bg-danger">Cancelled</span>;
+  return <span className="badge bg-secondary">Standalone</span>;
 }
 
 /* Price position across the two zones: demand (green) — mid band (grey) —
@@ -613,6 +652,15 @@ export default function Home() {
     setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 4500);
   }
 
+  const mobileNavRef = useRef<HTMLElement | null>(null);
+  // ProtoPie lesson: the active section must always be visible in the
+  // horizontal mobile nav — after every view change, scroll the active
+  // button into the centre of the strip (it used to sit off-screen at the
+  // far end, so the nav gave no visible sign of where you were).
+  useEffect(() => {
+    mobileNavRef.current?.querySelector<HTMLElement>(".btn-primary")?.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+  }, [view]);
+
   useEffect(() => {
     setMounted(true);
     try {
@@ -909,9 +957,9 @@ export default function Home() {
           </div>
         </header>
 
-        <nav className="mobile-nav no-print d-lg-none" aria-label="Sections">
+        <nav ref={mobileNavRef} className="mobile-nav no-print d-lg-none" aria-label="Sections">
           {NAV.map((n) => (
-            <button key={n.id} className={`btn btn-sm ${view === n.id ? "btn-primary" : "btn-outline-secondary"} flex-shrink-0`} onClick={() => setView(n.id)}>
+            <button key={n.id} className={`btn btn-sm ${view === n.id ? "btn-primary" : "btn-outline-secondary"} flex-shrink-0`} onClick={() => setView(n.id)} aria-current={view === n.id ? "page" : undefined}>
               {n.label}
             </button>
           ))}
@@ -948,10 +996,16 @@ export default function Home() {
                 <div className="col-md-4"><div className="card card-lift h-100"><div className="card-body"><h2 className="h6">Market regime</h2><Gauge pct={uptrendPct} label={regime.label} sub={regime.detail} /></div></div></div>
                 <div className="col-md-4"><div className="card card-lift h-100"><div className="card-body"><h2 className="h6">Paper account</h2><p className="mb-1 fw-bold">${accountValue.toLocaleString("en-CA", { maximumFractionDigits: 2 })} <small className="text-muted">(${(accountValue * FX_CAD_PER_USD).toLocaleString("en-CA", { maximumFractionDigits: 0 })} CAD)</small></p><p className="text-muted small mb-2">Cash ${cash.toLocaleString("en-CA", { maximumFractionDigits: 2 })} · Virtual $100k start</p><button className="btn btn-sm btn-success" onClick={() => setView("paper")}>Open paper trading →</button></div></div></div>
                 <div className="col-md-4"><div className="card card-lift h-100"><div className="card-body"><h2 className="h6">Today&apos;s signals</h2><p className="mb-1 fw-bold">{signals.length} buy signals from the Top 500</p>
-                  <div className="progress mb-1" style={{ height: 10 }} role="img" aria-label={`${sigLinkageCounts.confirmed} chain-confirmed, ${sigLinkageCounts.armed} armed, ${sigLinkageCounts.none} standalone`}>
-                    <div className="progress-bar bg-success" style={{ width: `${(sigLinkageCounts.confirmed / Math.max(1, signals.length)) * 100}%` }} />
-                    <div className="progress-bar bg-warning" style={{ width: `${(sigLinkageCounts.armed / Math.max(1, signals.length)) * 100}%` }} />
-                    <div className="progress-bar bg-secondary" style={{ width: `${(sigLinkageCounts.none / Math.max(1, signals.length)) * 100}%` }} />
+                  {/* Bar height 22px with the count inside any segment wide
+                      enough to hold it (≥5%): the benchmark wants a visible
+                      value on every bar segment, and the old 10px bar showed
+                      only grey — the counts lived in the line below. The 0
+                      segment has no width to label; the line below still
+                      states all three counts. */}
+                  <div className="progress mb-1" style={{ height: 22 }} role="img" aria-label={`${sigLinkageCounts.confirmed} chain-confirmed, ${sigLinkageCounts.armed} armed, ${sigLinkageCounts.none} standalone`}>
+                    <div className="progress-bar bg-success d-flex align-items-center justify-content-center" style={{ width: `${(sigLinkageCounts.confirmed / Math.max(1, signals.length)) * 100}%`, fontSize: 11 }}>{(sigLinkageCounts.confirmed / Math.max(1, signals.length)) >= 0.05 ? sigLinkageCounts.confirmed : ""}</div>
+                    <div className="progress-bar bg-warning text-dark d-flex align-items-center justify-content-center" style={{ width: `${(sigLinkageCounts.armed / Math.max(1, signals.length)) * 100}%`, fontSize: 11 }}>{(sigLinkageCounts.armed / Math.max(1, signals.length)) >= 0.05 ? sigLinkageCounts.armed : ""}</div>
+                    <div className="progress-bar bg-secondary d-flex align-items-center justify-content-center" style={{ width: `${(sigLinkageCounts.none / Math.max(1, signals.length)) * 100}%`, fontSize: 11 }}>{(sigLinkageCounts.none / Math.max(1, signals.length)) >= 0.05 ? sigLinkageCounts.none : ""}</div>
                   </div>
                   <p className="text-muted small mb-2"><span className="text-success">● {sigLinkageCounts.confirmed} chain-confirmed</span> · <span className="text-warning-emphasis">● {sigLinkageCounts.armed} armed</span> · <span className="text-secondary">● {sigLinkageCounts.none} standalone</span></p>
                   <button className="btn btn-sm btn-primary" onClick={() => setView("signals")}>See today&apos;s signals →</button></div></div></div>
@@ -985,15 +1039,19 @@ export default function Home() {
                 <div className="alert alert-secondary">No stocks match that search. Clear the search or zone filter to see the Top 20 again.</div>
               ) : (
                 <div className="table-responsive">
+                  {/* Column order is deliberate: Score sits right after Stock so
+                      the ranking's key number is fully visible at 390px without
+                      scrolling — Price was 3rd and Score was cut at the screen
+                      edge (Dec 6 UI round). Same order in the Top 500 table. */}
                   <table className="table table-striped table-hover align-middle">
-                    <thead><tr><SortTh label="#" k="rank" sort={topSort} /><SortTh label="Stock" k="symbol" sort={topSort} /><SortTh label="Price" k="price" sort={topSort} /><SortTh label="Score" k="score" sort={topSort} /><th>Zone</th><SortTh label="RSI" k="rsi" sort={topSort} /><SortTh label="Trend" k="trend" sort={topSort} /><th>2-yr monthly</th><th></th></tr></thead>
+                    <thead><tr><SortTh label="#" k="rank" sort={topSort} /><SortTh label="Stock" k="symbol" sort={topSort} /><SortTh label="Score" k="score" sort={topSort} /><SortTh label="Price" k="price" sort={topSort} /><th>Zone</th><SortTh label="RSI" k="rsi" sort={topSort} /><SortTh label="Trend" k="trend" sort={topSort} /><th>2-yr monthly</th><th></th></tr></thead>
                     <tbody>
                       {topSort.sorted.map((s) => (
                         <tr key={s.symbol}>
                           <td>{top20.indexOf(s) + 1}</td>
                           <td><button type="button" className="btn btn-link p-0 fw-bold" onClick={() => openStock(s.symbol, "top20")} aria-label={`View ${s.symbol} details`} title={`View ${s.symbol} details`}>{s.symbol}</button> <span className="text-muted small">{s.name}</span><br /><span className="badge bg-light text-dark">{s.sector} · {s.country}</span></td>
-                          <td>${s.price.toFixed(2)}<br /><span className={s.price >= s.prevClose ? "text-success small text-nowrap" : "text-danger small text-nowrap"}>{s.price >= s.prevClose ? "▲" : "▼"} vs prev close</span></td>
                           <td style={{ minWidth: 130 }}><strong>{s.score}</strong><ScoreBar v={s.score} /><span className="small text-muted">M{s.momentum} · V{s.value} · Q{s.quality} · S&amp;D{s.sdSetup}</span></td>
+                          <td>${s.price.toFixed(2)}<br /><span className={s.price >= s.prevClose ? "text-success small text-nowrap" : "text-danger small text-nowrap"}>{s.price >= s.prevClose ? "▲" : "▼"} vs prev close</span></td>
                           <td><ZoneBadge zone={s.zone} /><br /><span className="small text-muted">D ${s.demandLow}–${s.demandHigh}</span></td>
                           <td>{s.rsi}</td>
                           <td>{s.trend === "up" ? "▲ Up" : s.trend === "down" ? "▼ Down" : "— Flat"}</td>
@@ -1027,16 +1085,18 @@ export default function Home() {
                 <div className="alert alert-secondary">No stocks match that search. Clear the search to see the full 500 again.</div>
               ) : (
                 <>
+                  {/* Same column order as Top 20: Score right after Stock, so
+                      the key number is visible at 390px (Dec 6 UI round). */}
                   <div className="table-responsive">
                     <table className="table table-striped table-hover align-middle">
-                      <thead><tr><SortTh label="#" k="rank" sort={top500Sort} /><SortTh label="Stock" k="symbol" sort={top500Sort} /><SortTh label="Price" k="price" sort={top500Sort} /><SortTh label="Score" k="score" sort={top500Sort} /><th>Zone</th><SortTh label="RSI" k="rsi" sort={top500Sort} /><SortTh label="Trend" k="trend" sort={top500Sort} /><th>2-yr monthly</th><th></th></tr></thead>
+                      <thead><tr><SortTh label="#" k="rank" sort={top500Sort} /><SortTh label="Stock" k="symbol" sort={top500Sort} /><SortTh label="Score" k="score" sort={top500Sort} /><SortTh label="Price" k="price" sort={top500Sort} /><th>Zone</th><SortTh label="RSI" k="rsi" sort={top500Sort} /><SortTh label="Trend" k="trend" sort={top500Sort} /><th>2-yr monthly</th><th></th></tr></thead>
                       <tbody>
                         {top500PageRows.map((s) => (
                           <tr key={s.symbol}>
                             <td>{stocks.indexOf(s) + 1}</td>
                             <td><button type="button" className="btn btn-link p-0 fw-bold" onClick={() => openStock(s.symbol, "top500")} aria-label={`View ${s.symbol} details`} title={`View ${s.symbol} details`}>{s.symbol}</button> <span className="text-muted small">{s.name}</span><br /><span className="badge bg-light text-dark">{s.sector} · {s.country}</span></td>
-                            <td>${s.price.toFixed(2)}<br /><span className={s.price >= s.prevClose ? "text-success small text-nowrap" : "text-danger small text-nowrap"}>{s.price >= s.prevClose ? "▲" : "▼"} vs prev close</span></td>
                             <td style={{ minWidth: 130 }}><strong>{s.score}</strong><ScoreBar v={s.score} /><span className="small text-muted">M{s.momentum} · V{s.value} · Q{s.quality} · S&amp;D{s.sdSetup}</span></td>
+                            <td>${s.price.toFixed(2)}<br /><span className={s.price >= s.prevClose ? "text-success small text-nowrap" : "text-danger small text-nowrap"}>{s.price >= s.prevClose ? "▲" : "▼"} vs prev close</span></td>
                             <td><ZoneBadge zone={s.zone} /><br /><span className="small text-muted">D ${s.demandLow}–${s.demandHigh}</span></td>
                             <td>{s.rsi}</td>
                             <td>{s.trend === "up" ? "▲ Up" : s.trend === "down" ? "▼ Down" : "— Flat"}</td>
@@ -1066,7 +1126,7 @@ export default function Home() {
             <section className="pt-3">
               <div className="d-flex justify-content-between align-items-center flex-wrap gap-2">
                 <h2 className="h4 mb-0">Today&apos;s Buy Signals — US &amp; Canada</h2>
-                <button className="btn btn-primary btn-sm" onClick={() => { setRecomputedAt(new Date().toLocaleString("en-CA", { timeZone: "America/Toronto" }).replace(/\.$/, "")); pushToast("Signals recomputed from the latest daily refresh.", "info"); }}>Recompute now</button>
+                <button className="btn btn-primary btn-sm" onClick={() => { setRecomputedAt(new Date().toLocaleString("en-CA", { timeZone: "America/Toronto" }).replace(/\.$/, "")); pushToast(`Signals re-checked against the bundled sample as of ${DATA_AS_OF} — ${signals.length} signals pass the rules. No live feed to refresh from.`, "info"); }}>Recompute now</button>
               </div>
               <p className="text-muted">US + Canada only — NYSE, Nasdaq &amp; TSX. As of {DATA_AS_OF} · computed from the bundled sample, not a live feed{recomputedAt ? ` · recomputed ${recomputedAt}` : ""}. Score ≥ 45, in a BOS-confirmed demand zone, and the long supply/demand setup must still pass on recompute. Signals only — no live orders. Click a symbol for its detail view.</p>
               <div className="row g-2 mb-3">
@@ -1084,14 +1144,17 @@ export default function Home() {
                   <div className="col-md-6" key={s.symbol}>
                     <div className="card card-lift h-100">
                       <div className="card-body">
-                        <div className="d-flex justify-content-between">
+                        {/* align-items-start: the Score badge is a flex item, and
+                            the default stretch made it as tall as the symbol
+                            heading (44px) even though its text is one line. */}
+                        <div className="d-flex justify-content-between align-items-start">
                           <h3 className="h5 mb-1"><button type="button" className="btn btn-link p-0 fw-bold text-decoration-none" style={{ fontSize: "inherit", lineHeight: "inherit" }} onClick={() => openStock(s.symbol, "signals")} aria-label={`View ${s.symbol} details`} title={`View ${s.symbol} details`}>{s.symbol}</button> <small className="text-muted">${s.price.toFixed(2)}</small></h3>
                           <span className="badge bg-primary text-nowrap">Score {s.score}</span>
                         </div>
                         <p className="small mb-1">Momentum {s.scoreBreakdown.momentum} · Value {s.scoreBreakdown.value} · Quality {s.scoreBreakdown.quality} · S&amp;D {s.scoreBreakdown.sdSetup}</p>
-                        <p className="small mb-1">Demand zone ${s.demandLow}–${s.demandHigh} · Entry ${s.entry} · Stop ${s.stop} · Target ${s.target} · <strong>R:R {s.rr}:1</strong></p>
-                        <p className="small mb-1"><strong>Linkage:</strong> {s.linkage} — {s.linkageNote}</p>
-                        <p className="small mb-1"><strong>Regime:</strong> {s.regime}</p>
+                        <p className="small mb-1">Demand zone ${s.demandLow}–${s.demandHigh}</p>
+                        <TradeLevels entry={s.entry} stop={s.stop} target={s.target} rr={s.rr} />
+                        <p className="small mb-1"><LinkageBadge linkage={s.linkage} />{s.linkage !== "none" && <span> — {s.linkageNote}</span>} <span className="text-muted">· Regime: {s.regime}</span></p>
                         <p className="small mb-1">{s.reason}</p>
                         <p className="small text-warning-emphasis mb-2"><strong>Caution:</strong> {s.caution}</p>
                         <div className="d-flex gap-2 flex-wrap">
@@ -1163,15 +1226,18 @@ export default function Home() {
               ) : (
                 <div className="table-responsive">
                   <table className="table table-striped table-hover align-middle">
-                    <thead><tr><SortTh label="Stock" k="symbol" sort={sdSort} /><SortTh label="Price" k="price" sort={sdSort} /><th>Demand zone</th><th>Supply zone</th><th>Position</th><SortTh label="Setup score" k="sdSetup" sort={sdSort} /></tr></thead>
+                    {/* Column order: Position right after Stock, so the zone
+                        state reads at a glance at 390px without scrolling
+                        (Dec 6 UI round). */}
+                    <thead><tr><SortTh label="Stock" k="symbol" sort={sdSort} /><th>Position</th><SortTh label="Price" k="price" sort={sdSort} /><th>Demand zone</th><th>Supply zone</th><SortTh label="Setup score" k="sdSetup" sort={sdSort} /></tr></thead>
                     <tbody>
                       {sdSort.sorted.map((s) => (
                         <tr key={s.symbol}>
                           <td><button type="button" className="btn btn-link p-0 fw-bold" onClick={() => openStock(s.symbol, "supply")} aria-label={`View ${s.symbol} details`} title={`View ${s.symbol} details`}>{s.symbol}</button></td>
+                          <td><ZoneBadge zone={s.zone} /></td>
                           <td>${s.price.toFixed(2)}</td>
                           <td className="text-nowrap">${s.demandLow} – ${s.demandHigh}</td>
                           <td className="text-nowrap">${s.supplyLow} – ${s.supplyHigh}</td>
-                          <td><ZoneBadge zone={s.zone} /></td>
                           <td><ScoreBar v={s.sdSetup} /><span className="small">{s.sdSetup}/100</span></td>
                         </tr>
                       ))}
@@ -1216,9 +1282,9 @@ export default function Home() {
               {detailSignal && (
                 <div className="card mt-3"><div className="card-body">
                   <h3 className="h6">Today&apos;s buy signal — {detailSignal.symbol}</h3>
-                  <p className="small mb-1">Demand zone ${detailSignal.demandLow}–${detailSignal.demandHigh} · Entry ${detailSignal.entry} · Stop ${detailSignal.stop} · Target ${detailSignal.target} · <strong>R:R {detailSignal.rr}:1</strong></p>
-                  <p className="small mb-1"><strong>Linkage:</strong> {detailSignal.linkage} — {detailSignal.linkageNote}</p>
-                  <p className="small mb-1"><strong>Regime:</strong> {detailSignal.regime}</p>
+                  <p className="small mb-1">Demand zone ${detailSignal.demandLow}–${detailSignal.demandHigh}</p>
+                  <TradeLevels entry={detailSignal.entry} stop={detailSignal.stop} target={detailSignal.target} rr={detailSignal.rr} />
+                  <p className="small mb-1"><LinkageBadge linkage={detailSignal.linkage} />{detailSignal.linkage !== "none" && <span> — {detailSignal.linkageNote}</span>} <span className="text-muted">· Regime: {detailSignal.regime}</span></p>
                   <p className="small mb-1">{detailSignal.reason}</p>
                   <p className="small text-warning-emphasis mb-0"><strong>Caution:</strong> {detailSignal.caution}</p>
                 </div></div>
@@ -1451,7 +1517,12 @@ export default function Home() {
                       aria-roledescription="carousel"
                       aria-label={`Backtest step ${btCarousel.idx + 1} of ${btSteps.length}`}
                     >
-                      {btSteps[btCarousel.idx].el}
+                      {/* Keyed inner wrapper: the slide-in animation replays on
+                          every step change; the focusable outer div never
+                          remounts, so arrow-key navigation keeps focus. */}
+                      <div key={btCarousel.idx} className={`carousel-slide ${btCarousel.dir === 1 ? "slide-next" : "slide-prev"}`}>
+                        {btSteps[btCarousel.idx].el}
+                      </div>
                     </div>
                     <CarouselNav label="backtest step" count={btSteps.length} c={btCarousel} />
                   </div>
@@ -1711,8 +1782,13 @@ export default function Home() {
                   aria-roledescription="carousel"
                   aria-label={`Lesson ${learnCarousel.idx + 1} of ${LEARN_LESSONS.length}`}
                 >
-                  <LessonVisual i={learnCarousel.idx} />
-                  <p className="small mb-0 mt-3">{LEARN_LESSONS[learnCarousel.idx].body}</p>
+                  {/* The keyed inner wrapper replays the slide-in animation on
+                      every step change; the focusable outer div never
+                      remounts, so arrow-key navigation keeps focus. */}
+                  <div key={learnCarousel.idx} className={`carousel-slide ${learnCarousel.dir === 1 ? "slide-next" : "slide-prev"}`}>
+                    <LessonVisual i={learnCarousel.idx} />
+                    <p className="small mb-0 mt-3">{LEARN_LESSONS[learnCarousel.idx].body}</p>
+                  </div>
                 </div>
                 <CarouselNav label="lesson" count={LEARN_LESSONS.length} c={learnCarousel} />
               </div>

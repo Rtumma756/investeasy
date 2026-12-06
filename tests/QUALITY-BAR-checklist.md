@@ -8,6 +8,10 @@ Gate (QUALITY-BAR.md, "Process rule"): no fix or update ships unless
 - `node tests/render-audit.cjs [BASE_URL] 390` (+ `1280`) — the
   Matter-benchmark render gate, run third. Must exit 0. Screenshots in
   `/tmp/ie-audit/<host>-<width>` — eyeball them for section C below.
+- `node tests/ui-round-probe.cjs [BASE_URL]` — the Dec 6 UI-round
+  targeted probe (signal strip, badge height, column order, nav scroll,
+  carousel motion, toast wording, bar values, outline colour). Must
+  exit 0.
 - This file — live-browser click-through, run last. Check each box only
   on the live (or preview) URL you actually opened, and note the URL +
   date next to any failure.
@@ -20,7 +24,11 @@ Last full pass: UAT Dec 2, 2026 evening (all six checks pass — Top 20,
 round Dec 5, 2026: render audit green at 390px + 1280px (headless
 Chromium, local prod build AND live deployment
 dpl_Fb3WV858x6M7abow2PnSPDouS7mA), smoke 13/13, zones green
-(19 signals), both locally and live.
+(19 signals), both locally and live. UI/UX round Dec 6, 2026: build
+clean, zones green (19 signals), smoke 13/13, render audit green at
+390px + 1280px locally, ui-round-probe 11/11 + dark-mode outline
+check — all locally, before deploy; live probe + parent UAT + phone
+test follow after deploy.
 Re-run this list after any change; do not assume the Dec 2 pass still holds.
 
 ## Automated (smoke.sh)
@@ -43,9 +51,22 @@ Re-run this list after any change; do not assume the Dec 2 pass still holds.
   tests/render-audit.cjs [BASE_URL] 390` and `1280` both exit 0:
   every view 0px page overflow, no sticking elements, ZoneLadder badge
   inside its card (XOM + BA), no page errors.
-- [ ] **C2 — Signal cards.** "Score N" badge is one line (no wrap);
+- [ ] **C2 — Signal cards.** "Score N" badge is one line (no wrap)
+  and one line tall (~20px, not stretched to the heading height);
   "Caution:" lines are dark amber (`text-warning-emphasis`), legible
-  on white; entry / stop / target / R:R all visible.
+  on white; entry / stop / target / R:R read in the labelled strip
+  (Stop red, Target green); the reason states only the break of
+  structure + score, not the same numbers again; linkage is a badge
+  (Standalone needs no explanation line).
+- [ ] **C8 — Dec 6 UI round.** Score is the 2nd column in Top 20 /
+  Top 500 (visible at 390px without scrolling) and Position is 2nd in
+  the S&D table; the mobile nav scrolls the active section into view
+  (open Journal at 390px — its button is centred, not off-screen);
+  carousel steps slide in from the direction of travel and toasts rise
+  in; "Recompute now" toast names the bundled sample, never a "daily
+  refresh"; the home signals bar shows its counts (1 armed, 18
+  standalone); outline buttons on the photo background read clearly in
+  both themes (light #1d4ed8 / #495057, dark #6ea8fe / #adb5bd).
 - [ ] **C3 — Stock detail ladder.** For an edge-of-zone stock (BA,
   price ~96% of its ladder) the "▼ $price" badge sits fully inside
   the card; demand/supply labels never collide.

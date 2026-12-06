@@ -3,9 +3,9 @@
 This file is the permanent record of what is good about InvestEasy and must
 never be lost to a new fix. Every item is covered by the regression suite
 (`tests/smoke.sh` + `tests/zones.sh` + `tests/render-audit.cjs` +
-`tests/QUALITY-BAR-checklist.md`), and no fix or update
-ships unless the suite is green.
-Last updated: Dec 5, 2026.
+`tests/ui-round-probe.cjs` + `tests/QUALITY-BAR-checklist.md`), and no fix
+or update ships unless the suite is green.
+Last updated: Dec 6, 2026.
 
 Live: https://investeasy-sigma.vercel.app
 Repo: `~/workspace/investeasy` (see "Which checkout is live" below).
@@ -163,6 +163,57 @@ Built Nov 28, 2026. Free tool for his own investing — US + Canada stocks.
     locally (13/13 views + XOM/BA detail, 0 page errors) and live
     after deploy (deployment dpl_Fb3WV858x6M7abow2PnSPDouS7mA);
     smoke 13/13, zones green (19 signals) locally and live.
+15. **Top-notch UI/UX round, Dec 6, 2026** (wireframe + Framer motion +
+    ProtoPie interaction lessons — see
+    `~/workspace/wireframes/framer-protopie-study.md`). Audited every
+    screen against the Matter benchmark, the UpTicker/SaaS-Wireframer
+    structures, Framer-style motion and ProtoPie-style feedback; nine
+    gaps found and fixed, no new features, no structure change: (a)
+    signal reason restated entry/stop/target a third time — reason now
+    carries only the break of structure + score, in `lib/engine.ts`;
+    (b) entry/stop/target were small running text — now a labelled
+    `TradeLevels` strip (Entry / Stop red / Target green / R:R) shared
+    by the signals cards and the stock detail signal card, so both
+    render the levels identically; linkage is a badge (Chain-confirmed
+    / Armed / Standalone / Cancelled) with the explanation shown only
+    when there is a chain to explain — the "No chain link" line that
+    repeated identically on 18 of 19 cards is gone; (c) buttons sat
+    directly on the photo background and lost contrast ("View the full
+    Top 500 ranking →", "Print report", stock-detail action row, Top
+    500 pagination, Journal/Portfolio header buttons) — the scrim
+    selector list now covers section-level `.btn`, `.d-flex` and `nav`
+    in both themes, and the outline-button colours are theme-scoped
+    (light: primary #1d4ed8 ≈ 6.3:1, secondary #495057 ≈ 7.3:1; dark:
+    primary #6ea8fe ≈ 7.6:1, secondary #adb5bd ≈ 9:1 — Bootstrap's
+    compiled #0d6efd/#6c757d ignored the app's --bs-primary override
+    and sat under 4.5:1); links now follow the brand blue
+    (--bs-link-color #2563eb, 5.1:1 on white); (d) Score was cut at the
+    right edge at 390px in Top 20/Top 500 — Score now sits right after
+    Stock (Price 3rd) in both tables, and Position is 2nd in the S&D
+    table; (e) the Score badge was flex-stretched to 44px tall — the
+    card header row is now `align-items-start`, badge 20px; (f) the
+    mobile nav never scrolled the active section into view — it now
+    smooth-scrolls the active button to the centre on every view
+    change, and the active button carries `aria-current="page"`;
+    (g) carousel content swapped instantly and toasts appeared with no
+    transition — steps now slide in from the direction of travel
+    (`useCarousel` tracks `dir`; the keyed inner wrapper replays the
+    animation while the focusable outer div never remounts, so
+    arrow-key navigation keeps focus) and toasts rise in, both
+    disabled for reduced motion; (h) the "Recompute now" toast
+    claimed a "daily refresh" that does not exist — it now states the
+    bundled sample date and the signal count, and that there is no
+    live feed to refresh from; (i) the home "At a glance" signals bar
+    was almost all grey with no values — segments ≥5% wide now carry
+    their count inside the bar (1 armed, 18 standalone; the 0 segment
+    has no width to label, the line below still states all three).
+    Gate: build clean; zones green (19 signals); smoke 13/13;
+    render audit green at 390px + 1280px locally (0 page errors);
+    new `tests/ui-round-probe.cjs` 11/11 (strip cells, badge height,
+    column order, nav scroll + aria-current, carousel slide-in,
+    toast wording, bar values, outline colour) + dark-mode
+    outline-primary #6ea8fe — all locally, before deploy. Live probe
+    + parent UAT + his phone test follow after deploy.
 
 ## Known artefacts and open items (not bugs to fix silently)
 
@@ -259,6 +310,12 @@ is the gate: no ship without green.
   land in `/tmp/ie-audit/<host>-<width>` for eyeballing. Needs
   `playwright-core` (devDependency) + a Chromium binary (`$CHROME_PATH`
   or `~/.cache/ms-playwright`). Must exit 0.
+- Automated: `node tests/ui-round-probe.cjs [BASE_URL]` (default
+  http://localhost:3107) — the Dec 6 UI-round targeted probe: signal
+  TradeLevels strip cells + reason wording + badge height, Top 20
+  column order, mobile-nav scroll + aria-current, carousel slide-in,
+  Recompute toast wording, home bar values, outline-button colour
+  (light). Must exit 0.
 - Manual: `tests/QUALITY-BAR-checklist.md` — the browser click-through
   for every item the smoke script cannot see (paper trade persists,
   robo tilts sum to 100, walk-forward years differ, backtest verdicts,

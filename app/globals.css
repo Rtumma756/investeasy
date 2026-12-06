@@ -1,6 +1,10 @@
 :root {
   --bs-primary: #2563eb;
   --bs-primary-rgb: 37, 99, 235;
+  /* Links follow the brand blue, not Bootstrap's compiled #0d6efd — one blue
+     across the app, and 5.1:1 on white instead of 4.5:1. */
+  --bs-link-color: #2563eb;
+  --bs-link-hover-color: #1d4ed8;
 }
 
 /* Realistic photographic backdrop (background layer only — no layout, spacing
@@ -51,7 +55,14 @@ body {
 .app-content section > .row > [class*="col-"] > label.form-label,
 .app-content section > nav > span.small,
 .app-content .table-responsive,
-.app-content > footer {
+.app-content > footer,
+/* Section-level controls sit directly on the photo, not in a card: the
+   "View the full Top 500 ranking" button, the stock-detail action row,
+   the Portfolio/Journal header buttons and the Top 500 pagination all lost
+   contrast there (Dec 6 UI round). The scrim panel goes behind them. */
+.app-content section > .btn,
+.app-content section > .d-flex,
+.app-content section > nav {
   background: linear-gradient(rgba(246, 248, 251, 0.92), rgba(246, 248, 251, 0.92));
   border-radius: 0.5rem;
 }
@@ -83,7 +94,10 @@ body {
 [data-bs-theme="dark"] .app-content section > nav > span.small,
 [data-bs-theme="dark"] .app-content .table-responsive,
 [data-bs-theme="dark"] .app-content > footer,
-[data-bs-theme="dark"] .app-content section > .row > [class*="col-"] > span.small {
+[data-bs-theme="dark"] .app-content section > .row > [class*="col-"] > span.small,
+[data-bs-theme="dark"] .app-content section > .btn,
+[data-bs-theme="dark"] .app-content section > .d-flex,
+[data-bs-theme="dark"] .app-content section > nav {
   background: linear-gradient(rgba(11, 18, 32, 0.90), rgba(11, 18, 32, 0.90));
 }
 
@@ -104,6 +118,63 @@ body {
 @keyframes view-in {
   from { opacity: 0; transform: translateY(4px); }
   to { opacity: 1; transform: translateY(0); }
+}
+
+/* Framer lesson (Dec 6 UI round): content changes should move, not snap.
+   Carousel steps slide in from the direction of travel; toasts rise in.
+   Disabled for users who prefer reduced motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .carousel-slide.slide-next { animation: slide-in-right 0.22s ease-out; }
+  .carousel-slide.slide-prev { animation: slide-in-left 0.22s ease-out; }
+  .toast-container .toast { animation: toast-in 0.25s ease-out; }
+}
+@keyframes slide-in-right { from { opacity: 0; transform: translateX(12px); } to { opacity: 1; transform: translateX(0); } }
+@keyframes slide-in-left { from { opacity: 0; transform: translateX(-12px); } to { opacity: 1; transform: translateX(0); } }
+@keyframes toast-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+/* Outline buttons: Bootstrap compiles .btn-outline-* colours from its own
+   palette (#0d6efd blue, #6c757d grey), ignoring the app's --bs-primary
+   override — both sit under 4.5:1 on the scrims. Darken them in light mode
+   (#1d4ed8 ≈ 6.3:1, #495057 ≈ 7.3:1 on the light scrim) and lighten them in
+   dark mode (#6ea8fe ≈ 7.6:1, #adb5bd ≈ 9:1 on the dark scrim). Hover and
+   active fills follow the same colours so the pressed state stays coherent. */
+[data-bs-theme="light"] .btn-outline-primary,
+:root:not([data-bs-theme]) .btn-outline-primary {
+  --bs-btn-color: #1d4ed8;
+  --bs-btn-border-color: #1d4ed8;
+  --bs-btn-hover-bg: #1d4ed8;
+  --bs-btn-hover-border-color: #1d4ed8;
+  --bs-btn-active-bg: #1d4ed8;
+  --bs-btn-active-border-color: #1d4ed8;
+}
+[data-bs-theme="light"] .btn-outline-secondary,
+:root:not([data-bs-theme]) .btn-outline-secondary {
+  --bs-btn-color: #495057;
+  --bs-btn-border-color: #495057;
+  --bs-btn-hover-bg: #495057;
+  --bs-btn-hover-border-color: #495057;
+  --bs-btn-active-bg: #495057;
+  --bs-btn-active-border-color: #495057;
+}
+[data-bs-theme="dark"] .btn-outline-primary {
+  --bs-btn-color: #6ea8fe;
+  --bs-btn-border-color: #6ea8fe;
+  --bs-btn-hover-bg: #6ea8fe;
+  --bs-btn-hover-border-color: #6ea8fe;
+  --bs-btn-hover-color: #0b1220;
+  --bs-btn-active-bg: #6ea8fe;
+  --bs-btn-active-border-color: #6ea8fe;
+  --bs-btn-active-color: #0b1220;
+}
+[data-bs-theme="dark"] .btn-outline-secondary {
+  --bs-btn-color: #adb5bd;
+  --bs-btn-border-color: #adb5bd;
+  --bs-btn-hover-bg: #adb5bd;
+  --bs-btn-hover-border-color: #adb5bd;
+  --bs-btn-hover-color: #0b1220;
+  --bs-btn-active-bg: #adb5bd;
+  --bs-btn-active-border-color: #adb5bd;
+  --bs-btn-active-color: #0b1220;
 }
 
 /* Smooth theme + interaction transitions */
@@ -130,6 +201,22 @@ body, .card, .table, .btn, .nav-link, .sidebar-link, .form-control, .form-select
 }
 
 .score-bar { height: 8px; }
+
+/* Signal levels strip (Dec 6 UI round): entry / stop / target / R:R as
+   labelled cells on a panel, so the action numbers read at a glance. */
+.trade-levels {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.5rem;
+  background: var(--bs-tertiary-bg);
+  border: 1px solid var(--bs-border-color);
+  border-radius: 0.5rem;
+  padding: 0.5rem 0.6rem;
+  margin-bottom: 0.5rem;
+}
+.trade-level { display: flex; flex-direction: column; min-width: 0; }
+.trade-level-label { font-size: 0.7rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--bs-secondary-color); }
+.trade-level strong { font-size: 0.95rem; white-space: nowrap; }
 .spark { display: block; }
 .disclaimer { font-size: 0.85rem; }
 
