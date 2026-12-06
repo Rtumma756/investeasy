@@ -1,11 +1,12 @@
 // InvestEasy render audit — the Matter-benchmark legibility gate.
-// Clicks through every view at one viewport width, measures page-level
-// horizontal overflow, flags elements sticking out past the viewport, and
-// screenshots each view for eyeballing. Exits 1 on any overflow, sticking
-// element, clipped ZoneLadder badge, nav failure, $ figure with exactly
-// 1 decimal ("$322.3" — Dec 6 tiny-fix round), footer text flush against
-// its scrim panel (Home), or a missing carousel below the mobile
-// breakpoint (Learn + Backtest views).
+// Audits the hero landing at / first (overflow, Launch-app CTA to /app,
+// free note, 3 steps), then clicks through every app view at /app at one
+// viewport width, measures page-level horizontal overflow, flags elements
+// sticking out past the viewport, and screenshots each view for eyeballing.
+// Exits 1 on any overflow, sticking element, clipped ZoneLadder badge, nav
+// failure, $ figure with exactly 1 decimal ("$322.3" — Dec 6 tiny-fix
+// round), footer text flush against its scrim panel (Home), or a missing
+// carousel below the mobile breakpoint (Learn + Backtest views).
 //
 // Usage:
 //   node tests/render-audit.cjs [BASE_URL] [WIDTH] [OUT_DIR]
@@ -110,7 +111,23 @@ async function measureBadge(page) {
   const navSel = WIDTH < 992 ? '.mobile-nav button' : '.app-sidebar button';
 
   try {
+    // Hero (front door at / since Dec 6, 2026): overflow, CTA to /app,
+    // no page errors. The app views below are audited at /app.
     await page.goto(BASE + '/', { waitUntil: 'domcontentloaded', timeout: 60000 });
+    await page.waitForTimeout(2000);
+    const hero = await measurePage(page);
+    const heroCta = await page.evaluate(() => {
+      const a = [...document.querySelectorAll('a[href="/app"]')].find((x) => /Launch app/.test(x.textContent || ''));
+      return { cta: !!a, free: /Free — no account, no card, no paywall\./.test(document.body.innerText || ''), steps: /How it works — 3 steps/.test(document.body.innerText || '') };
+    });
+    await page.screenshot({ path: `${OUT}/${WIDTH}-hero.png`, fullPage: true });
+    const heroOk = hero.overflowPx === 0 && hero.badCount === 0 && heroCta.cta && heroCta.free && heroCta.steps;
+    if (!heroOk) failures++;
+    console.log(`${WIDTH}px hero: ${heroOk ? 'OK' : 'FAIL'} overflow=${hero.overflowPx}px sticking=${hero.badCount} cta=${heroCta.cta} free=${heroCta.free} steps=${heroCta.steps}`);
+    hero.bad.forEach((b) => console.log('   STICKING: ' + b));
+    report.push({ view: 'Hero (landing)', ...hero, ...heroCta });
+
+    await page.goto(BASE + '/app/', { waitUntil: 'domcontentloaded', timeout: 60000 });
     await page.waitForTimeout(2000);
 
     for (const label of VIEWS) {

@@ -616,3 +616,96 @@ body, .card, .table, .btn, .nav-link, .sidebar-link, .form-control, .form-select
 }
 
 
+
+/* ---------------- Landing page (front door at /, Dec 6, 2026) ---------------- */
+/* Pattern W6 (TEMPLATES.md) + Framer picks Clario (dark hero, one accent,
+   white dashboard card) and Asset (large figure + chart first). The app
+   itself lives at /app; this page only opens it. Entrance animation is
+   gated on prefers-reduced-motion, like the view/carousel/toast motion
+   above. All landing surfaces are solid cards/panels — no text sits on
+   the photo background, so no scrim is needed here. */
+
+.landing-nav {
+  background: var(--bs-body-bg);
+  border-bottom: 1px solid var(--bs-border-color);
+  z-index: 1020;
+}
+
+.landing-brand {
+  font-size: 1.35rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--bs-primary);
+}
+
+.landing-nav-link {
+  color: var(--bs-body-color);
+  text-decoration: none;
+  font-size: 0.95rem;
+}
+
+.landing-nav-link:hover { color: var(--bs-primary); text-decoration: underline; }
+
+/* Dark navy hero (Matter-style header card / Clario): white text, one
+   blue accent, the white "today" card is the dashboard visual. */
+.landing-hero {
+  background: linear-gradient(135deg, #0b1220 0%, #1e3a8a 60%, #2563eb 100%);
+  color: #fff;
+  border-radius: 1rem;
+  padding: 2.5rem 2rem;
+  margin-top: 1.5rem;
+}
+
+.landing-hero .lead { color: rgba(255, 255, 255, 0.92); }
+
+.landing-pill {
+  display: inline-block;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #bfdbfe;
+  border: 1px solid rgba(191, 219, 254, 0.5);
+  border-radius: 999px;
+  padding: 0.25rem 0.75rem;
+}
+
+.landing-today { border: none; }
+.landing-today .display-6 { color: var(--bs-primary); }
+
+.landing-stat .display-6 { font-size: 2rem; color: var(--bs-primary); }
+
+.landing-feature-icon { display: block; }
+
+.landing-step-num {
+  font-size: 1.75rem;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--bs-primary);
+}
+
+.landing-free {
+  background: var(--bs-tertiary-bg);
+  border: 1px solid var(--bs-border-color);
+}
+
+.landing-footer {
+  border-top: 1px solid var(--bs-border-color);
+  background: var(--bs-body-bg);
+}
+
+/* Entrance: sections fade + rise in, staggered via inline animation-delay.
+   Disabled for reduced motion — the page simply appears. */
+@media (prefers-reduced-motion: no-preference) {
+  .landing-anim { animation: landing-in 0.35s ease-out both; }
+}
+@keyframes landing-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (max-width: 767px) {
+  .landing-hero { border-radius: 0.75rem; padding: 1.5rem 1.25rem; margin-top: 1rem; }
+  .landing-hero .display-5 { font-size: 2rem; }
+  .landing-hero .btn-lg { min-height: 48px; }
+}

@@ -19,7 +19,7 @@ function check(name, ok, extra = '') {
   const browser = await chromium.launch({ executablePath: exe, args: ['--no-sandbox'] });
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   page.on('pageerror', (e) => { console.log('PAGE ERROR:', e.message); failures++; });
-  await page.goto(BASE, { waitUntil: 'networkidle' });
+  await page.goto(BASE + '/app', { waitUntil: 'networkidle' });
   await page.waitForTimeout(500);
 
   // --- Fix 1/1b/4: signal card — TradeLevels strip, short reason, badge not stretched

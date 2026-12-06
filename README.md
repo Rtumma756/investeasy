@@ -45,6 +45,8 @@ npm run build    # production build
 
 Push to GitHub, then in Vercel: **Add New → Project → Import** `Rtumma756/investeasy`. Framework preset: Next.js. No environment variables needed — no API keys, no paid APIs, no secrets. Every deploy gets a preview URL; production is the `main` branch.
 
+**Routes:** `/` is the landing page (front door, Dec 6, 2026); the app itself lives at `/app` — the landing's "Launch app" opens it in one click. The in-app home view, its hero, 3-step "How it works" and "Which app is which" are unchanged inside the app.
+
 ## Stack
 
 Next.js 16 + React 19 + TypeScript (strict) + Bootstrap 5.3. All client-side with bundled data. No backend, no database.

@@ -260,6 +260,31 @@ Built Nov 28, 2026. Free tool for his own investing — US + Canada stocks.
     zero 1-decimal $ figures on the view. Live probe + parent UAT +
     his phone test follow after deploy.
 
+17. **Hero landing page at `/`, app at `/app` — Dec 6, 2026.** The
+    front door (pattern W6 in `~/workspace/design-templates/TEMPLATES.md`;
+    Framer picks Clario + Asset for finance dashboards): sticky nav
+    (logo, links, one "Open app" CTA), dark-navy hero with one-line value
+    ("US & Canada stocks, ranked.") + dual CTA ("Launch app →" to /app,
+    "See how it works"), a live "today" card (computed signal count,
+    regime, top 3 ranked stocks), a 4-stat proof band, six short feature
+    cards with small SVG visuals, How it works in 3 steps (same copy as
+    the in-app steps), a Free band ("Free — no account, no card, no
+    paywall."), "Which app is which", the data-honesty disclosure and
+    the signals-only / paper-only stance, closing CTA + minimal footer.
+    Every figure is computed from the same bundled data and engine the
+    app uses — never hard-coded showcase numbers. Entrance is a 0.35s
+    fade + rise, staggered, disabled for reduced motion. The move only
+    re-homed the app: `app/page.tsx` became
+    `components/InvestEasyApp.tsx`, rendered by the thin `app/app/page.tsx`
+    wrapper — no app screen, data, seed, entry flow, TradeLevels strip,
+    Score column order, "At a glance" counts, recompute toast copy,
+    zones (45% cap), 19 signals, S&D search or money formatting changed.
+    Gate: tsc clean; build clean (routes `/` + `/app`); smoke 25/25
+    (hero 8 + /app 17); zones green (19 signals); render audit green
+    at 390px + 1280px locally (hero + all 13 views + XOM/BA detail,
+    0 page errors); ui-round-probe 11/11. Live probe + parent UAT +
+    his phone test follow after deploy.
+
 ## Known artefacts and open items (not bugs to fix silently)
 
 1. **SQ demand zone duplicates CARR supply zone exactly.** UAT Dec 2
@@ -341,20 +366,28 @@ after EACH fix or any update to hold the good aspects above. The suite
 is the gate: no ship without green.
 
 - Automated: `bash tests/smoke.sh [BASE_URL]` (default
-  https://investeasy-sigma.vercel.app) — homepage 200, signals count
-  above 0, data-as-of + sample disclosure, disclaimer, Top 20, regime,
-  paper account, US+Canada-only copy. Must exit 0.
+  https://investeasy-sigma.vercel.app) — hero at `/` (200, headline,
+  "Launch app" CTA to /app, free note, 3 steps, disclaimer, as-of +
+  sample disclosure) and the app at `/app` (200, signals count above 0,
+  data-as-of + sample disclosure, disclaimer, Top 20, regime, paper
+  account, US+Canada-only copy). Must exit 0.
 - Automated: `bash tests/zones.sh` — zone invariants on the repo's own
   code (no overlaps, no signal inside its supply zone, labels match
   zoneLabel, Power-Chain figures match computed data, signals > 0).
   Must exit 0.
 - Automated: `node tests/render-audit.cjs [BASE_URL] 390` (and `1280`
   for desktop) — the Matter-benchmark render gate (standing rule 10):
-  every view, page overflow 0, no sticking elements, ZoneLadder badge
-  inside its card (XOM + BA edge case), no page errors. Screenshots
-  land in `/tmp/ie-audit/<host>-<width>` for eyeballing. Needs
-  `playwright-core` (devDependency) + a Chromium binary (`$CHROME_PATH`
-  or `~/.cache/ms-playwright`). Must exit 0.
+  the hero at `/` (overflow 0, Launch-app CTA, free note, 3 steps) then
+  every app view at `/app`, page overflow 0, no sticking elements,
+  ZoneLadder badge inside its card (XOM + BA edge case), no page
+  errors. Screenshots land in `/tmp/ie-audit/<host>-<width>` for
+  eyeballing. Needs `playwright-core` (devDependency) + a Chromium
+  binary (`$CHROME_PATH` or `~/.cache/ms-playwright`). Must exit 0.
+  (Flake note Dec 6: under heavy parallel load on the shared VM the
+  Chromium tab can close mid-audit — "Target page, context or browser
+  has been closed" with no page errors and the completed views all OK.
+  A re-run goes green; it is not a product failure. The hero + all
+  views passed on the re-run at both widths.)
 - Automated: `node tests/ui-round-probe.cjs [BASE_URL]` (default
   http://localhost:3107) — the Dec 6 UI-round targeted probe: signal
   TradeLevels strip cells + reason wording + badge height, Top 20

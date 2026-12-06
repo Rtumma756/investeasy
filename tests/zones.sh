@@ -13,7 +13,7 @@ npx -y tsx tests/zone-invariant.ts || failures=1
 # Top 20 / Top 500 / signals / S&D views. The Dec 4 bug: the search only
 # filtered the Top 20, so MSFT, CVX and XOM returned "No zones match".
 sgrep() { # sgrep <name> <pattern>
-  if grep -q "$2" app/page.tsx; then echo "PASS: $1"; else echo "FAIL: $1"; failures=1; fi
+  if grep -q "$2" components/InvestEasyApp.tsx; then echo "PASS: $1"; else echo "FAIL: $1"; failures=1; fi
 }
 sgrep "S&D search filters the full universe (stocks, not top20)" "sdRows = (sdQuery ? stocks : top20)"
 sgrep "S&D search matches name and sector, not just symbol" "s.name.toLowerCase().includes(sdQuery)"
