@@ -675,9 +675,13 @@ export default function Genie({ ctx }: { ctx: GenieContext }) {
   /** Mint a Live token from the server route. The engine maps the
    * machine-readable error to its failure kinds. The key never
    * reaches the browser — the route returns a token only. */
-  async function fetchLiveToken(): Promise<{ token?: string; error?: string }> {
+  async function fetchLiveToken(model: string): Promise<{ token?: string; error?: string }> {
     try {
-      const res = await fetch("/api/genie-live-token", { method: "POST" });
+      const res = await fetch("/api/genie-live-token", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ model }),
+      });
       if (!res.ok) {
         if (res.status === 503) return { error: "no-key" };
         if (res.status === 429) return { error: "rate-limited" };
