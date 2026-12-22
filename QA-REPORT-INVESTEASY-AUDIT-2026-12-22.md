@@ -220,3 +220,85 @@ only. Security headers/CSP/CSRF/body caps untouched.
 5. Genie Talk/text: ask "what should I buy today", "robo allocation",
    "how fresh is the data" — answers state stale sample + age, never advice.
 6. Paper buy/sell + GTT modal show stale badge; production URL unchanged.
+
+---
+
+## Reconcile onto main — Dec 22, 2026 (Preview only, no promotion, main not merged)
+
+Rakesh approved Dec 22, 2026 12:18 p.m. EST: reconcile audit fixes onto
+current main. Branch `investeasy-reconcile-main-20261222`, true merge
+commit `024dbca` (parents: origin/main `55f3000` + audit `9567b43`,
+code `7d2da05`). Preview:
+https://investeasy-50jd43840-rtumma756.vercel.app
+(deployment `dpl_9hWHV4Lj4qbLU46cfCDvATJh1TJ2`, target: null = Preview,
+READY). Production https://investeasy-sigma.vercel.app untouched (still
+audit `7d2da05` deployment). Main NOT merged/pushed; no force-push.
+
+### Conflicts resolved (6)
+
+- `.gitignore` — union (`tsconfig.tsbuildinfo` + `*.tsbuildinfo`).
+- `app/layout.tsx` — merged metadata: Beta + US & Canada + stale
+  Nov 25, 2026 sample + never advice/paper-only.
+- `app/globals.css` — union: Dec 6 landing CSS + audit overflow guard,
+  44px touch targets, stale-badge styles.
+- `lib/data.ts` — **main kept**: `deriveZones` (zones from each stock's
+  own daily bars + BOS gate, Dec 4–5, QUALITY-BAR-guarded). The audit
+  branch's inline zone geometry (demand 162/mid 207/supply 131, 40
+  setups) fixed the same 0/0 signals bug on the stale base and is
+  superseded; both cannot coexist. Reconciled: zones demand 165/mid
+  69/supply 266, **19 sample setups**, stop<entry<target, R:R 2.5.
+  `lib/data.ts` is byte-identical to main — seeded fields unchanged
+  vs main. **Decision flagged for parent/tester:** signals drop
+  40 → 19 vs current audit production if promoted; 19 is the
+  QUALITY-BAR proven-good BOS-confirmed count.
+- `lib/engine.ts` — wording merge only (sample/stale/never-advice +
+  BOS/R:R comment, robo illustration reasons, Power-Chain "live
+  signal" → "Nov 25 sample signal"); logic identical to main.
+- `app/page.tsx` — main landing at `/` kept and scrubbed (Beta,
+  stale-sample banner + badge, Top 20 Sample Screen, sample setups,
+  sample FX, no today/buy/live wording); audit app changes ported
+  into `components/InvestEasyApp.tsx` (`/app`): 43 stale badges
+  (9 compact row badges), scrubbed nav/headings, recompute wording,
+  stock-detail view (main-only) also labelled/badged. `StaleBadge`
+  extracted to `components/StaleBadge.tsx`, shared by `/` and `/app`,
+  age computed from Nov 25, 2026 (27 days on Dec 22, never hardcoded).
+
+Auto-merged intact: security headers/CSP all routes (microphone=(self),
+worker blob, Gemini https/wss), X-Powered-By off, CSRF 403 + JSON/body
+caps 415/413 on Genie APIs, Genie stale-sample/never-advice answers
+(frozenNotLive/neverAdvice/recomputeFetchesFreshData flags), Genie
+gemini-4-live wiring. Preserved from main: W6 hero landing `/`, app
+`/app`, QUALITY-BAR + regression suites (smoke/zones/render-audit/
+ui-probe labels updated to scrubbed wording), shared
+`@shared/investing` engine, S&D search all 500 + stock detail.
+
+Reconcile-caused fixes: audit tests adapted to new structure
+(`tests/alias-loader.mjs` so `node --test` resolves `@shared/investing`;
+signals test now runs the real engine and asserts 19/BOS/R:R);
+bare `as of {DATA_AS_OF}` spacing guard; 44px carousel dots wrap at
+390px (render-audit catch).
+
+### Evidence (local + Preview, minimal probes)
+
+- `npm test` 19/19; `bash tests/zones.sh` GREEN (19 signals, BOS,
+  no overlap, Power-Chain figures match); `npx tsc --noEmit` clean;
+  `npm run build` clean (`/` + `/app` static, Genie APIs dynamic).
+- Local smoke 25/25; Preview smoke 25/25 (`/` + `/app` 200, 19 sample
+  setups, stale labels). Headers on `/` and `/app`: CSP + Permissions-
+  Policy microphone=(self) present, no X-Powered-By.
+- Local API guards: cross-site Origin 403 (tts + token), text/plain
+  415, oversized body 413. Same-origin Genie token/TTS not exercised
+  on Preview (free-tier quota).
+- UI probe GREEN; render audit GREEN at 390px and 1280px (all views,
+  stock detail XOM/BA, no overflow/sticking, no page errors).
+
+### Residuals / not claimed
+
+- Signals 40 → 19 decision above (parent/tester to confirm before any
+  promotion). Seeded rsi/trend/beta differ from audit production
+  (main's values kept, byte-identical to main).
+- Real-phone/mic Genie Talk not verified; CSP `'unsafe-inline'` and
+  Genie-API rate-limit residuals unchanged; static HTML age corrects
+  on hydration.
+- Independent tester next, then parent UAT. No promotion, main merge
+  separate approval.
