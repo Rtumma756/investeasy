@@ -61,7 +61,8 @@ export default function Landing() {
                   <p className="display-6 fw-bold mb-0">{signals.length}</p>
                   <p className="mb-2">sample setups from the Top 500 — not advice</p>
                   <p className="small mb-3"><span className="badge bg-success">{regime.label}</span> <span className="text-muted">sample market regime</span></p>
-                  <p className="small fw-bold mb-1">Top of the sample ranking</p>
+                  <p className="small fw-bold mb-1">Top of the sample ranking — ranking leaders</p>
+                  <p className="small text-muted mb-1">Ranking leaders — not necessarily signal setups. The {signals.length} sample setups are listed separately in Sample Signals.</p>
                   <ul className="list-unstyled mb-0">
                     {top3.map((s, i) => (
                       <li key={s.symbol} className="d-flex justify-content-between border-top py-1">
@@ -70,7 +71,7 @@ export default function Landing() {
                       </li>
                     ))}
                   </ul>
-                  <Link href="/app" className="btn btn-primary btn-sm w-100 mt-3">See all sample signals (Nov 25) →</Link>
+                  <Link href="/app#signals" className="btn btn-primary btn-sm w-100 mt-3">See all sample signals (Nov 25) →</Link>
                 </div>
               </div>
             </div>
@@ -126,9 +127,9 @@ export default function Landing() {
           <h2 id="how-title" className="h3 mb-1">How it works — 3 steps</h2>
           <p className="text-muted mb-3">Three moves, then judge the idea on its paper record.</p>
           <div className="row g-3">
-            <div className="col-md-4"><div className="card card-lift h-100"><div className="card-body"><p className="landing-step-num mb-1">1</p><h3 className="h6">See the Top 20 Sample Screen</h3><p className="text-muted small mb-3">The head of the US + Canada Top 500 sample, ranked by one composite score — not a buy list.</p><Link href="/app" className="btn btn-sm btn-primary">Top 20 Sample Screen →</Link></div></div></div>
-            <div className="col-md-4"><div className="card card-lift h-100"><div className="card-body"><p className="landing-step-num mb-1">2</p><h3 className="h6">Check the sample setup</h3><p className="text-muted small mb-3">{`Demand zone, break of structure, entry / stop / target at R:R ${rr}:1 — the rule basis is shown.`}</p><Link href="/app" className="btn btn-sm btn-primary">Sample Signals (Nov 25) →</Link></div></div></div>
-            <div className="col-md-4"><div className="card card-lift h-100"><div className="card-body"><p className="landing-step-num mb-1">3</p><h3 className="h6">Practise it — paper only</h3><p className="text-muted small mb-3">{`Virtual $${cash}. No broker, no live order, ever. Judge the idea on its paper record.`}</p><Link href="/app" className="btn btn-sm btn-success">Paper trading →</Link></div></div></div>
+            <div className="col-md-4"><div className="card card-lift h-100"><div className="card-body"><p className="landing-step-num mb-1">1</p><h3 className="h6">See the Top 20 Sample Screen</h3><p className="text-muted small mb-3">The head of the US + Canada Top 500 sample, ranked by one composite score — not a buy list.</p><Link href="/app#top20" className="btn btn-sm btn-primary">Top 20 Sample Screen →</Link></div></div></div>
+            <div className="col-md-4"><div className="card card-lift h-100"><div className="card-body"><p className="landing-step-num mb-1">2</p><h3 className="h6">Check the sample setup</h3><p className="text-muted small mb-3">{`Demand zone, break of structure, entry / stop / target at R:R ${rr}:1 — the rule basis is shown.`}</p><Link href="/app#signals" className="btn btn-sm btn-primary">Sample Signals (Nov 25) →</Link></div></div></div>
+            <div className="col-md-4"><div className="card card-lift h-100"><div className="card-body"><p className="landing-step-num mb-1">3</p><h3 className="h6">Practise it — paper only</h3><p className="text-muted small mb-3">{`Virtual $${cash}. No broker, no live order, ever. Judge the idea on its paper record.`}</p><Link href="/app#paper" className="btn btn-sm btn-success">Paper trading →</Link></div></div></div>
           </div>
         </section>
 
@@ -167,7 +168,7 @@ export default function Landing() {
         <section className="landing-anim text-center my-5" style={{ animationDelay: "0.32s" }}>
           <h2 className="h3 mb-2">See the Nov 25 sample signals.</h2>
           <p className="text-muted mb-3">Ranked, with the rule behind each one. Beta, free, paper-only, never advice.</p>
-          <Link href="/app" className="btn btn-primary btn-lg px-5 fw-bold">Launch app →</Link>
+          <Link href="/app#signals" className="btn btn-primary btn-lg px-5 fw-bold">See sample signals (Nov 25) →</Link>
         </section>
       </main>
 
