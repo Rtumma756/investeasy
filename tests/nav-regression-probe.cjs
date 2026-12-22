@@ -1,6 +1,8 @@
 // Nav regression probe (Dec 22 re-UAT): anchor offset under sticky nav,
 // in-app view-change scroll-to-top, Back/Forward (duplicate-entry and
-// stock-detail loops), sister-app links same-tab.
+// stock-detail loops), sister-app links same-tab, brand/logo home
+// scroll-to-top (landing /#free -> logo -> hero, Back -> Free section;
+// app brand -> #home, Back -> previous view).
 // Run against a local server: node tests/nav-regression-probe.cjs [BASE_URL]
 // Exits 1 on any FAIL. Sister destinations are intercepted locally so the
 // probe never depends on (or loads) the live sister apps.
@@ -104,6 +106,92 @@ function check(name, ok, extra = '') {
   await page.goBack();
   await page.waitForTimeout(600);
   check('Back from sister app returns to landing', new URL(page.url()).pathname === '/', page.url());
+
+  // 7. Landing logo from /#free scrolls to the hero; Back restores the
+  //    Free section, Forward returns to the hero at the top. Clicking
+  //    the logo already at the top adds no duplicate entry.
+  // Human path from the defect: Free anchor (settled), then logo.
+  // (A same-document goto('/#free') entry saves a mid-animation scroll
+  // position in headless Chromium, so Back lands offset — a probe
+  // artefact, not the user sequence; deep-link load is covered by the
+  // phone section below, where the Free nav link is hidden.)
+  await page.goto(BASE + '/', { waitUntil: 'networkidle' });
+  await page.click('.landing-nav a[href="#free"]');
+  await page.waitForTimeout(1600);
+  r = await page.evaluate(() => ({ hash: location.hash, scrollY: Math.round(scrollY) }));
+  check('landing /#free lands scrolled at Free', r.hash === '#free' && r.scrollY > 0, JSON.stringify(r));
+  await page.click('.landing-brand');
+  await page.waitForTimeout(400);
+  r = await page.evaluate(() => ({
+    path: location.pathname, hash: location.hash, scrollY: Math.round(scrollY),
+    heroTop: Math.round(document.getElementById('landing-title').getBoundingClientRect().top),
+  }));
+  check('landing logo scrolls to hero at /', r.path === '/' && r.hash === '' && r.scrollY === 0 && r.heroTop >= 0 && r.heroTop < 900, JSON.stringify(r));
+  await page.goBack();
+  await page.waitForTimeout(1600); // scroll restoration animates (smooth); assert settled
+  r = await page.evaluate(() => ({
+    hash: location.hash, scrollY: Math.round(scrollY),
+    freeTop: Math.round(document.getElementById('free-title').getBoundingClientRect().top),
+  }));
+  check('Back after logo returns to Free section', r.hash === '#free' && r.scrollY > 0 && r.freeTop >= 61 && r.freeTop < 200, JSON.stringify(r));
+  await page.goForward();
+  await page.waitForTimeout(1600); // smooth restoration to the top
+  r = await page.evaluate(() => ({ hash: location.hash, scrollY: Math.round(scrollY) }));
+  check('Forward after logo Back returns to hero top', r.hash === '' && r.scrollY === 0, JSON.stringify(r));
+  await page.click('.landing-brand');
+  await page.waitForTimeout(300);
+  await page.goBack();
+  await page.waitForTimeout(600);
+  r = await page.evaluate(() => ({ hash: location.hash }));
+  check('logo at top adds no duplicate entry (Back still reaches #free)', r.hash === '#free', JSON.stringify(r));
+
+  // 8. App brand: from Signals (deep scroll) -> #home at top, Back ->
+  //    Signals; from Home deep scroll -> top with no duplicate entry.
+  await page.goto(BASE + '/app#signals', { waitUntil: 'networkidle' });
+  await page.waitForTimeout(500);
+  await page.evaluate(() => scrollTo(0, 1200));
+  await page.click('.sidebar-brand');
+  await page.waitForTimeout(500);
+  r = await page.evaluate(() => ({ hash: location.hash, scrollY: Math.round(scrollY) }));
+  check('app brand from Signals goes #home at top', r.hash === '#home' && r.scrollY === 0, JSON.stringify(r));
+  await page.goBack();
+  await page.waitForTimeout(600);
+  r = await page.evaluate(() => ({ hash: location.hash, scrollY: Math.round(scrollY) }));
+  check('Back after app brand returns to Signals at top', r.hash === '#signals' && r.scrollY === 0, JSON.stringify(r));
+  await page.goForward();
+  await page.waitForTimeout(600);
+  await page.evaluate(() => scrollTo(0, 1200));
+  await page.click('.sidebar-brand');
+  await page.waitForTimeout(500);
+  r = await page.evaluate(() => ({ hash: location.hash, scrollY: Math.round(scrollY) }));
+  check('app brand on Home deep scroll returns to top', r.hash === '#home' && r.scrollY === 0, JSON.stringify(r));
+  await page.goBack();
+  await page.waitForTimeout(600);
+  r = await page.evaluate(() => ({ hash: location.hash }));
+  check('app brand on Home adds no duplicate entry (Back reaches Signals)', r.hash === '#signals', JSON.stringify(r));
+
+  // 9. Phone 390px: landing logo from /#free and mobile app brand.
+  const ctx2 = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const m = await ctx2.newPage();
+  m.on('pageerror', (e) => { console.log('PAGE ERROR (mobile):', e.message); failures++; });
+  await m.goto(BASE + '/#free', { waitUntil: 'networkidle' });
+  await m.waitForTimeout(500);
+  await m.click('.landing-brand');
+  await m.waitForTimeout(400);
+  r = await m.evaluate(() => ({ hash: location.hash, scrollY: Math.round(scrollY) }));
+  check('phone landing logo scrolls to hero', r.hash === '' && r.scrollY === 0, JSON.stringify(r));
+  await m.goBack();
+  await m.waitForTimeout(1600);
+  r = await m.evaluate(() => ({ hash: location.hash, scrollY: Math.round(scrollY) }));
+  check('phone Back after logo returns to #free', r.hash === '#free' && r.scrollY > 0, JSON.stringify(r));
+  await m.goto(BASE + '/app#paper', { waitUntil: 'networkidle' });
+  await m.waitForTimeout(500);
+  await m.evaluate(() => scrollTo(0, 900));
+  await m.click('.app-brand-mobile');
+  await m.waitForTimeout(500);
+  r = await m.evaluate(() => ({ hash: location.hash, scrollY: Math.round(scrollY) }));
+  check('phone app brand goes #home at top', r.hash === '#home' && r.scrollY === 0, JSON.stringify(r));
+  await ctx2.close();
 
   await browser.close();
   console.log(failures ? `${failures} FAILURES` : 'ALL PASS');

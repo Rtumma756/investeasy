@@ -13,6 +13,7 @@ import Genie from "./Genie";
 import StaleBadge from "./StaleBadge";
 import { RECOMPUTE_SAMPLE_NOTE, staleSampleBanner } from "../lib/sample-age";
 import { hashForView, parseHash } from "../lib/hash-route";
+import { handleBrandHomeClick } from "../lib/brand-home";
 import type { GenieContext } from "../lib/genie";
 import type { GttOrder, JournalEntry, Mode, Position, PowerChain, Stock } from "../lib/types";
 
@@ -1002,7 +1003,7 @@ export default function InvestEasyApp() {
   return (
     <div className="app-shell">
       <aside className="app-sidebar no-print" aria-label="Main navigation">
-        <div className="sidebar-brand">InvestEasy</div>
+        <button type="button" className="sidebar-brand brand-home-button" aria-label="InvestEasy home" onClick={(e) => handleBrandHomeClick(e, "/app", () => setView("home"))}>InvestEasy</button>
         <p className="sidebar-tag small text-muted">Beta · US + Canada · Top 500 sample · Paper-only</p>
         <nav className="d-flex flex-column gap-1">
           {NAV.map((n) => (
@@ -1020,7 +1021,7 @@ export default function InvestEasyApp() {
       <div className="app-main">
         <header className="app-topbar no-print sticky-top">
           <div className="d-flex align-items-center gap-2 flex-wrap">
-            <strong className="d-lg-none me-1">InvestEasy</strong>
+            <button type="button" className="app-brand-mobile brand-home-button d-lg-none me-1" aria-label="InvestEasy home" onClick={(e) => handleBrandHomeClick(e, "/app", () => setView("home"))}>InvestEasy</button>
             <span className="badge bg-warning text-dark">Beta</span>
             <span className="badge bg-success">Paper-only</span>
             <span className="badge bg-primary d-none d-md-inline">US + Canada</span>

@@ -317,6 +317,24 @@ body, .card, .table, .btn, .nav-link, .sidebar-link, .form-control, .form-select
   color: var(--bs-primary);
 }
 
+/* Brand/logo home buttons (app sidebar + mobile topbar): the brand text
+   is the control, so reset button chrome; keep a 44px touch target. */
+.brand-home-button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+}
+
+.app-brand-mobile {
+  font-weight: 700;
+  color: var(--bs-body-color);
+}
+
 .sidebar-tag { margin-top: 0.15rem; }
 
 .sidebar-link {

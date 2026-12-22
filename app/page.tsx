@@ -2,6 +2,7 @@ import Link from "next/link";
 import { DATA_AS_OF, PAPER_START_CASH, buildStocks } from "../lib/data";
 import { MIN_RR_DEFAULT, computeRegime, todaysSignals } from "../lib/engine";
 import StaleBadge from "../components/StaleBadge";
+import BrandHomeLink from "../components/BrandHomeLink";
 import { staleSampleBanner } from "../lib/sample-age";
 
 /* Landing page — the front door (pattern W6 in
@@ -23,7 +24,7 @@ export default function Landing() {
       {/* Sticky nav (W6): logo, links, one CTA. */}
       <header className="landing-nav sticky-top">
         <div className="container d-flex align-items-center gap-3 py-2">
-          <Link href="/" className="landing-brand text-decoration-none">InvestEasy</Link>
+          <BrandHomeLink href="/" className="landing-brand text-decoration-none">InvestEasy</BrandHomeLink>
           <span className="badge bg-warning text-dark">Beta</span>
           <span className="badge bg-success d-none d-sm-inline">Free</span>
           <nav className="ms-auto d-flex align-items-center gap-3" aria-label="Landing">
