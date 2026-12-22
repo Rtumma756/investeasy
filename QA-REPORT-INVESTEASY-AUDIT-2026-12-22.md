@@ -302,3 +302,69 @@ bare `as of {DATA_AS_OF}` spacing guard; 44px carousel dots wrap at
   on hydration.
 - Independent tester next, then parent UAT. No promotion, main merge
   separate approval.
+
+---
+
+## Reconcile re-UAT fix — landing deep links (Dec 22, 2026, Preview only)
+
+Parent UAT findings on the reconcile Preview: landing view-specific CTAs
+still pointed at plain `/app` (Home), and the hero ranking card could be
+read as signal setups. Branch `investeasy-reconcile-main-20261222`,
+commit `58b8eaa` (on top of hash deep links `36ef41f` + malformed-hash
+guard `fe33480`). Preview:
+https://investeasy-iubj50uic-rtumma756.vercel.app
+(deployment `dpl_GAbMhHTbGFdgrTAjh5xkedNJcxcR`, target: null = Preview,
+READY). Production untouched; main NOT merged; no promotion.
+
+### Fixes (`app/page.tsx` only)
+
+- "See all sample signals (Nov 25)" → `/app#signals`.
+- Step cards: Top 20 Sample Screen → `/app#top20`, Sample Signals
+  (Nov 25) → `/app#signals`, Paper trading → `/app#paper`.
+- Closing CTA (heading "See the Nov 25 sample signals.") → relabelled
+  "See sample signals (Nov 25) →", href `/app#signals`. Other landing
+  CTAs checked: nav "Open app", hero "Launch app", footer "Open app"
+  are generic and stay plain `/app` (Home intended); feature cards and
+  cross-app cards carry no view-specific app link.
+- Ranking card clarified: heading "Top of the sample ranking — ranking
+  leaders" + "Ranking leaders — not necessarily signal setups. The 19
+  sample setups are listed separately in Sample Signals." (count
+  computed, not hardcoded). CSCO/CMG/UDR are ranking leaders; actual
+  top signals are CVNA/KEY/PNW. 19 stale Nov 25 / computed-age
+  (27 days on Dec 22) labels, Beta, paper-only, never-advice kept.
+
+Hash routes verified in code: `lib/hash-route.ts` `HASH_VIEWS` =
+home/top20/top500/signals/supply/chain/backtest/paper/portfolio/
+calendar/journal/robo/learn (+ `#stock/SYM`); app mount-parse +
+`hashchange` restore, nav `pushState`, invalid/malformed hash →
+Home corrected in place.
+
+### Evidence
+
+- `npm test` 24/24 (2 new in `tests/hash-route-20261222.test.mjs`:
+  landing hrefs per label, no view-specific label on plain `/app`,
+  every landing hash is a known view, generic CTAs stay `/app`,
+  ranking-leaders label + stale/Beta/paper/not-advice, age not
+  hardcoded). `npx tsc --noEmit` clean; `npm run build` clean
+  (`/` + `/app` static).
+- Local runtime probe (headless Chromium vs `next start`, 22/22):
+  landing hrefs + label + 19/27-days/Beta/never-advice; click
+  "See all sample signals" → `/app#signals` with Signals view active
+  (CVNA/KEY/PNW shown); Back → landing, Forward → Signals; reload on
+  `#signals` restores Signals; fresh loads `#top20`/`#paper`/
+  `#signals` open their views; in-app nav pushes `#paper`, Back
+  returns to `#top20` view; malformed `#stock/%` → Home `#home`;
+  no page errors.
+- Preview minimal probes: `GET /` 200, `GET /app#signals` 200;
+  landing HTML carries `/app#signals` ×3, `/app#top20`, `/app#paper`,
+  the ranking-leaders label, "27 days old". (Hash is client-side;
+  view restore proven locally above, not re-probed on Preview.)
+
+### Residuals / not claimed
+
+- 19 vs 40 signals decision unchanged (19 = QUALITY-BAR BOS-confirmed
+  count; parent/tester to confirm before any promotion).
+- Real-phone layout/mic Genie Talk not verified in this round;
+  CSP `'unsafe-inline'` + Genie-API rate-limit residuals unchanged.
+- Independent tester / parent re-UAT next. No promotion, main merge
+  separate approval.
