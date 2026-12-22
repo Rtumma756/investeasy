@@ -11,6 +11,7 @@ test("every view round-trips through its hash", () => {
 test("invalid hash falls back home, empty is home", () => {
   assert.deepEqual(parseHash("#nope"), { view: "home", valid: false });
   assert.deepEqual(parseHash(""), { view: "home", valid: true });
+  assert.deepEqual(parseHash("#stock/%"), { view: "home", valid: false });
 });
 test("app wires hashchange + pushState, ranking labels stale-qualified", () => {
   assert.match(app, /addEventListener\("hashchange"/);

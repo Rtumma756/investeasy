@@ -4,7 +4,10 @@ export function parseHash(hash: string): { view: HashView; symbol?: string; vali
   const raw = hash.replace(/^#\/?/, "").trim().toLowerCase();
   if (!raw) return { view: "home", valid: true };
   const [head, sym] = raw.split("/");
-  if (head === "stock" && sym) return { view: "stock", symbol: decodeURIComponent(sym).toUpperCase(), valid: true };
+  if (head === "stock" && sym) {
+    try { return { view: "stock", symbol: decodeURIComponent(sym).toUpperCase(), valid: true }; }
+    catch { return { view: "home", valid: false }; } // malformed % escape in crafted link
+  }
   if ((HASH_VIEWS as readonly string[]).includes(head)) return { view: head as HashView, valid: true };
   return { view: "home", valid: false };
 }
