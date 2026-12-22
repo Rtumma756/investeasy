@@ -19,7 +19,8 @@ export function computeRegime(stocks: Stock[]): { label: string; detail: string 
   return { label: "Mixed / choppy", detail: `${Math.round(breadth * 100)}% of the universe is in an uptrend; average score ${avgScore.toFixed(0)}. Standard sizing; require BOS confirmation.` };
 }
 
-/** Today's buy signals: score >= 45 AND a live long supply/demand setup that still passes on recompute. */
+/** Sample signals (bundled Nov 25, 2026 snapshot — stale, not live, never advice):
+ * score >= 45 AND price in a demand zone AND trend not down. Paper-only setups. */
 export function todaysSignals(stocks: Stock[], regimeLabel: string): Signal[] {
   const aiLeaders = ["NVDA", "AMZN", "MSFT"];
   const energyFollowers = ["XOM", "CVX", "COP", "OXY", "SLB", "NEE"];
@@ -64,7 +65,7 @@ export function todaysSignals(stocks: Stock[], regimeLabel: string): Signal[] {
         regime: regimeLabel,
         reason: `${s.symbol} is in a demand zone ($${s.demandLow}–$${s.demandHigh}) after a break of structure, with a composite score of ${s.score}/100 (momentum ${s.momentum}, S&D setup ${s.sdSetup}). Entry near $${entry}, stop below the zone at $${stop}, target $${target} for ${rr}:1 reward:risk.`,
         caution,
-        isNewToday: i % 3 === 0,
+        isNewToday: i % 3 === 0, // sample-snapshot flag only; UI labels it "In Nov 25 sample", never "today"
       };
     });
 }
@@ -281,8 +282,9 @@ export function lossLimitCheck(): {
   };
 }
 
-/** InvestEasy robo: allocation tilts on live signals, with a plain-language reason.
- * Cash is the residual (100 − the other sleeves), so the "Tilt now" column
+/** InvestEasy robo (illustrative, sample-data only — never advice): allocation
+ * tilts on the stale Nov 25 sample signals, with a plain-language reason.
+ * Cash is the residual (100 − the other sleeves), so the "Sample tilt" column
  * always sums to 100%. Reasons are written from the same numbers shown. */
 export function roboAllocation(stocks: Stock[], regimeLabel: string): Array<{
   sleeve: string; basePct: number; tiltPct: number; reason: string;

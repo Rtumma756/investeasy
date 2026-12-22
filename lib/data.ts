@@ -118,11 +118,35 @@ export function buildStocks(): Stock[] {
     const sdSetup = Math.round(rand() * 100);
     const score = Math.round(momentum * 0.3 + value * 0.2 + quality * 0.2 + sdSetup * 0.3);
     const prevClose = Math.round(price * (1 - (rand() - 0.5) * 0.04) * 100) / 100;
-    const demandLow = Math.round(price * (0.9 + rand() * 0.04) * 100) / 100;
-    const demandHigh = Math.round(price * (0.94 + rand() * 0.03) * 100) / 100;
-    const supplyLow = Math.round(price * (1.04 + rand() * 0.03) * 100) / 100;
-    const supplyHigh = Math.round(price * (1.08 + rand() * 0.04) * 100) / 100;
-    const zone: Stock["zone"] = price <= demandHigh ? "demand" : price >= supplyLow ? "supply" : "mid";
+    // Consume the same four draws as before so every later seeded field
+    // (RSI/trend/beta/...) is unchanged; only the zone geometry is fixed.
+    // Previously demandHigh was always 94-97% of price and supplyLow
+    // 104-107%, so price was ALWAYS mid-range and the demand-zone signal
+    // screen returned 0/0. Zone placement now uses an independent seeded
+    // roll (~35% demand / 40% mid / 25% supply) and builds coherent bands
+    // around the sample price: demandLow < demandHigh < supplyLow <
+    // supplyHigh, with price inside the named band for demand/supply.
+    const r1 = rand(), r2 = rand(), r3 = rand(), r4 = rand();
+    const zoneRoll = seededRand(hashSeed(u.symbol + ":zone"))();
+    const zone: Stock["zone"] = zoneRoll < 0.35 ? "demand" : zoneRoll >= 0.75 ? "supply" : "mid";
+    const round2 = (v: number) => Math.round(v * 100) / 100;
+    let demandLow: number, demandHigh: number, supplyLow: number, supplyHigh: number;
+    if (zone === "demand") {
+      demandLow = round2(price * (0.94 + r1 * 0.03));
+      demandHigh = round2(price * (1.005 + r2 * 0.02));
+      supplyLow = round2(price * (1.06 + r3 * 0.03));
+      supplyHigh = round2(price * (1.1 + r4 * 0.03));
+    } else if (zone === "supply") {
+      demandLow = round2(price * (0.9 + r1 * 0.03));
+      demandHigh = round2(price * (0.94 + r2 * 0.03));
+      supplyLow = round2(price * (0.98 + r3 * 0.015));
+      supplyHigh = round2(price * (1.02 + r4 * 0.03));
+    } else {
+      demandLow = round2(price * (0.9 + r1 * 0.04));
+      demandHigh = round2(price * (0.94 + r2 * 0.03));
+      supplyLow = round2(price * (1.04 + r3 * 0.03));
+      supplyHigh = round2(price * (1.08 + r4 * 0.04));
+    }
     return {
       symbol: u.symbol,
       name: NAME_MAP[u.symbol] ?? `${u.symbol} — ${u.sector}`,

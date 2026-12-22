@@ -174,7 +174,7 @@ function stockAnswer(stock: Stock, ctx: GenieContext): string {
   const paper = ctx.paperPositions.find((p) => p.symbol === stock.symbol);
   const watched = ctx.watchlist.includes(stock.symbol);
   const sigPart = sig
-    ? ` It is also one of today's signals: entry ${usd2(sig.entry)}, stop ${usd2(sig.stop)}, target ${usd2(sig.target)} (R:R ${sig.rr.toFixed(1)}). ${sig.reason} Caution: ${sig.caution}`
+    ? ` It is also one of the Nov 25 sample signals (stale, not advice): entry ${usd2(sig.entry)}, stop ${usd2(sig.stop)}, target ${usd2(sig.target)} (R:R ${sig.rr.toFixed(1)}). ${sig.reason} Caution: ${sig.caution}`
     : "";
   const flags = [
     held ? `Held in the demo portfolio (${held.account})` : "",
@@ -218,8 +218,8 @@ function whyDownAnswer(stock: Stock, ctx: GenieContext): string {
       : "";
   const sig = ctx.signals.find((s) => s.symbol === stock.symbol);
   const sigPart = sig
-    ? ` It is still one of today's signals (entry ${usd2(sig.entry)}, stop ${usd2(sig.stop)}, target ${usd2(sig.target)}) — a down day can be the pullback into the demand zone the setup wants, but the stop below the zone is what cancels the idea.`
-    : ` It is not one of today's signals. Trend ${stock.trend}, RSI ${Math.round(stock.rsi)}, price in the ${stock.zone} zone (demand ${usd2(stock.demandLow)}–${usd2(stock.demandHigh)}).`;
+    ? ` It is still one of the Nov 25 sample signals (stale snapshot, not advice) (entry ${usd2(sig.entry)}, stop ${usd2(sig.stop)}, target ${usd2(sig.target)}) — a down day can be the pullback into the demand zone the setup wants, but the stop below the zone is what cancels the idea.`
+    : ` It is not one of the Nov 25 sample signals. Trend ${stock.trend}, RSI ${Math.round(stock.rsi)}, price in the ${stock.zone} zone (demand ${usd2(stock.demandLow)}–${usd2(stock.demandHigh)}).`;
   return withDisclaimer(
     `${stock.symbol} is down ${pct(chg, 2)} today (${usd2(stock.prevClose)} → ${usd2(stock.price)}).${sectorPart}${eventPart}${antPart}${sigPart}\n` +
       `InvestEasy has no news feed, so I can't give you the news reason for the move — nothing in the app's own data explains it beyond the figures above. If the drop has no calendar item or sector move behind it, the honest answer is that this app doesn't know why.\n${DATA_LIMIT}`,
@@ -228,7 +228,7 @@ function whyDownAnswer(stock: Stock, ctx: GenieContext): string {
 
 function todayAnswer(ctx: GenieContext): string {
   if (ctx.loading || !ctx.stocks.length) {
-    return "The market data is still loading — give it a few seconds, then ask me again and I'll read out today's picture.";
+    return "The market data is still loading — give it a few seconds, then ask me again and I'll read out the Nov 25 sample picture.";
   }
   const stats = sectorStats(ctx.stocks);
   const top = ctx.signals.slice(0, 3);
@@ -236,7 +236,7 @@ function todayAnswer(ctx: GenieContext): string {
   const laggards = stats.slice(-2).reverse().map((s) => `${s.sector} ${pct(s.avgChange, 1)}`).join(", ") || "—";
   const avgScore = Math.round(ctx.stocks.reduce((a, s) => a + s.score, 0) / ctx.stocks.length);
   const body =
-    `Here's today's picture (data as of ${ctx.dataAsOf}). Market: ${ctx.regimeLabel}. ${ctx.uptrendPct}% of the 500 stocks are in an uptrend; average score ${avgScore}/100. ` +
+    `Here's the sample picture (stale snapshot as of ${ctx.dataAsOf} — not today, not advice). Market: ${ctx.regimeLabel}. ${ctx.uptrendPct}% of the 500 stocks are in an uptrend; average score ${avgScore}/100. ` +
     (top.length
       ? `Top signals: ${top.map((s) => `${s.symbol} ${s.score}`).join(", ")}. `
       : `No signal cleared the R:R ${ctx.minRR} bar today. `) +
@@ -338,7 +338,7 @@ const INTENTS: Intent[] = [
     keywords: ["signal", "signals", "top 20", "buy signal", "buy signals", "setup", "setups"],
     answer: (ctx) =>
       withDisclaimer(
-        `Today's Buy Signals lists the setups the screen found today — ${ctx.signals.length} right now. Each signal shows its entry price, stop-loss, target and risk-to-reward — the app only shows setups with R:R of ${ctx.minRR} or more (the default minimum; change it in the supply & demand settings). It also shows why it flagged the stock and any caution flags, like an overbought RSI or a downtrend. A signal is a screening result, not a buy order — the app never places a live order. ${ctx.signals.filter((s) => s.linkage === "confirmed").length} are Power-Chain confirmed, ${ctx.signals.filter((s) => s.linkage === "armed").length} armed, the rest standalone.`,
+        `Sample Signals lists the setups the screen found in the bundled Nov 25, 2026 snapshot — ${ctx.signals.length} in that stale sample, not today and not advice. Each signal shows its sample entry price, stop-loss, target and risk-to-reward — the app only shows setups with R:R of ${ctx.minRR} or more (the default minimum; change it in the supply & demand settings). It also shows why it flagged the stock and any caution flags, like an overbought RSI or a downtrend. A signal is a screening result, not a buy order or recommendation — the app never places a live order. ${ctx.signals.filter((s) => s.linkage === "confirmed").length} are Power-Chain confirmed, ${ctx.signals.filter((s) => s.linkage === "armed").length} armed, the rest standalone.`,
       ),
   },
   {
@@ -522,13 +522,13 @@ const INTENTS: Intent[] = [
     id: "help",
     keywords: ["help", "how do i use", "how to use", "what can you", "guide"],
     answer: fixed(
-      "I can help with how to use InvestEasy — Top 20 signals, Top 500 ranking, supply & demand zones, Power-Chain, backtesting, paper trading, GTT triggers, TFSA/RRSP accounts, and robo mode. Or ask about a stock by its name or symbol (for example, NVDA).",
+      "I can help with how to use InvestEasy — Top 20 sample screen, Top 500 ranking, supply & demand zones, Power-Chain, backtesting, paper trading, GTT triggers, TFSA/RRSP accounts, and robo mode. Or ask about a stock by its name or symbol (for example, NVDA).",
     ),
   },
 ];
 
 const FALLBACK =
-  "I can help with how to use InvestEasy — Top 20 signals, Top 500 ranking, supply & demand zones, Power-Chain, backtesting, paper trading, GTT triggers, TFSA/RRSP accounts, and robo mode. Or ask about a stock by its name or symbol (for example, NVDA).";
+  "I can help with how to use InvestEasy — Top 20 sample screen, Top 500 ranking, supply & demand zones, Power-Chain, backtesting, paper trading, GTT triggers, TFSA/RRSP accounts, and robo mode. Or ask about a stock by its name or symbol (for example, NVDA).";
 
 /* ---------------- Gemini Live grounding (Talk mode, live voice) ---------------- */
 

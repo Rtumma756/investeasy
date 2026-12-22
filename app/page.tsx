@@ -443,9 +443,9 @@ type View =
 
 const NAV: Array<{ id: View; label: string }> = [
   { id: "home", label: "Home" },
-  { id: "top20", label: "Top 20 Buy" },
+  { id: "top20", label: "Top 20 Screen" },
   { id: "top500", label: "Top 500 Ranking" },
-  { id: "signals", label: "Today's Buy Signals" },
+  { id: "signals", label: "Sample Signals (Nov 25)" },
   { id: "supply", label: "Supply & Demand" },
   { id: "chain", label: "Linkage & Power-Chain" },
   { id: "backtest", label: "Backtest & Time Machine" },
@@ -453,7 +453,7 @@ const NAV: Array<{ id: View; label: string }> = [
   { id: "portfolio", label: "Portfolio" },
   { id: "calendar", label: "Calendar" },
   { id: "journal", label: "Journal" },
-  { id: "robo", label: "InvestEasy Robo" },
+  { id: "robo", label: "Robo Illustration" },
   { id: "learn", label: "Learn & Brokers" },
 ];
 
@@ -845,7 +845,7 @@ export default function Home() {
               <div className="hero p-4 p-md-5 mb-3 text-center">
                 <h1 className="h2 mb-2">InvestEasy</h1>
                 <p className="lead mb-2">Ranked stock signals you can practise on — paper-only, never advice.</p>
-                <p className="mb-3">Start with today&apos;s Top 20 Buy list.</p>
+                <p className="mb-3">Start with the Top 20 sample screen (Nov 25 snapshot — stale, not advice).</p>
                 <button className="btn btn-light btn-lg px-4 fw-bold" onClick={() => setView("top20")}>Get started →</button>
                 <p className="small mt-3 mb-0 opacity-75">Signals only — not advice. Paper trading only; no live orders, ever.</p>
               </div>
@@ -854,14 +854,14 @@ export default function Home() {
               <div className="row g-3 mb-3">
                 <div className="col-md-4"><div className="card card-lift h-100"><div className="card-body"><h2 className="h6">Market regime</h2><Gauge pct={uptrendPct} label={regime.label} sub={regime.detail} /></div></div></div>
                 <div className="col-md-4"><div className="card card-lift h-100"><div className="card-body"><h2 className="h6">Paper account</h2><p className="mb-1 fw-bold">${accountValue.toLocaleString("en-CA", { maximumFractionDigits: 2 })} <small className="text-muted">(${(accountValue * FX_CAD_PER_USD).toLocaleString("en-CA", { maximumFractionDigits: 0 })} CAD)</small></p><p className="text-muted small mb-2">Cash ${cash.toLocaleString("en-CA", { maximumFractionDigits: 2 })} · Virtual $100k start</p><button className="btn btn-sm btn-success" onClick={() => setView("paper")}>Open paper trading →</button></div></div></div>
-                <div className="col-md-4"><div className="card card-lift h-100"><div className="card-body"><h2 className="h6">Today&apos;s signals</h2><p className="mb-1 fw-bold">{signals.length} buy signals from the Top 500</p>
+                <div className="col-md-4"><div className="card card-lift h-100"><div className="card-body"><h2 className="h6">Sample signals (Nov 25)</h2><p className="mb-1 fw-bold">{signals.length} sample setups from the Top 500 — stale snapshot, not advice</p>
                   <div className="progress mb-1" style={{ height: 10 }} role="img" aria-label={`${sigLinkageCounts.confirmed} chain-confirmed, ${sigLinkageCounts.armed} armed, ${sigLinkageCounts.none} standalone`}>
                     <div className="progress-bar bg-success" style={{ width: `${(sigLinkageCounts.confirmed / Math.max(1, signals.length)) * 100}%` }} />
                     <div className="progress-bar bg-warning" style={{ width: `${(sigLinkageCounts.armed / Math.max(1, signals.length)) * 100}%` }} />
                     <div className="progress-bar bg-secondary" style={{ width: `${(sigLinkageCounts.none / Math.max(1, signals.length)) * 100}%` }} />
                   </div>
                   <p className="text-muted small mb-2"><span className="text-success">● {sigLinkageCounts.confirmed} chain-confirmed</span> · <span className="text-warning">● {sigLinkageCounts.armed} armed</span> · <span className="text-secondary">● {sigLinkageCounts.none} standalone</span></p>
-                  <button className="btn btn-sm btn-primary" onClick={() => setView("signals")}>See today&apos;s signals →</button></div></div></div>
+                  <button className="btn btn-sm btn-primary" onClick={() => setView("signals")}>See sample signals →</button></div></div></div>
               </div>
 
               <div className="alert alert-info small mb-0">
@@ -877,7 +877,7 @@ export default function Home() {
 
           {view === "top20" && (
             <section className="pt-3">
-              <h2 className="h4">Top 20 Buy — ranked from the Top 500</h2>
+              <h2 className="h4">Top 20 Screen — ranked from the Top 500 (sample, not a buy list)</h2>
               <p className="text-muted">Composite score = momentum 30% + value 20% + quality 20% + supply/demand setup 30%. {mode === "personal" ? "★ marks your holdings, ☆ your watchlist." : "Shared mode: holdings and watchlist are hidden."} Click a column heading to sort.</p>
               <div className="row g-2 mb-3">
                 <div className="col-md-6"><input className="form-control" type="search" placeholder="Search symbol, name or sector…" value={topSearch} onChange={(e) => setTopSearch(e.target.value)} aria-label="Search the Top 20" /></div>
@@ -972,16 +972,16 @@ export default function Home() {
           {view === "signals" && (
             <section className="pt-3">
               <div className="d-flex justify-content-between align-items-center flex-wrap gap-2">
-                <h2 className="h4 mb-0">Today&apos;s Buy Signals</h2>
+                <h2 className="h4 mb-0">Sample Signals — Nov 25 snapshot (stale, paper-only, never advice)</h2>
                 <button className="btn btn-primary btn-sm" onClick={() => { setRecomputedAt(new Date().toLocaleString("en-CA", { timeZone: "America/Toronto" }).replace(/\.$/, "")); pushToast(`Signals recomputed from the bundled sample data (as of ${DATA_AS_OF}).`, "info"); }}>Recompute now</button>
               </div>
               <p className="text-muted">As of {DATA_AS_OF} (bundled sample — not live quotes){recomputedAt ? ` · recomputed ${recomputedAt}` : ""}. Score ≥ 45, and the long supply/demand setup must still pass on recompute. Signals only — no live orders.</p>
               <div className="row g-2 mb-3">
-                <div className="col-md-6"><input className="form-control" type="search" placeholder="Search signals by symbol…" value={sigSearch} onChange={(e) => setSigSearch(e.target.value)} aria-label="Search buy signals" /></div>
+                <div className="col-md-6"><input className="form-control" type="search" placeholder="Search signals by symbol…" value={sigSearch} onChange={(e) => setSigSearch(e.target.value)} aria-label="Search sample signals" /></div>
                 <div className="col-md-6 d-flex align-items-center"><span className="small text-muted">{filteredSignals.length} of {signals.length} signals shown</span></div>
               </div>
               {signals.length === 0 && (
-                <div className="alert alert-secondary">No buy signals pass the rules right now. That is an honest empty state: the universe is re-scored on the next refresh, and the Recompute button re-runs the check.</div>
+                <div className="alert alert-secondary">No sample setups pass the rules in this Nov 25 snapshot. That is an honest empty state — the Recompute button re-runs the check on the same bundled sample.</div>
               )}
               {signals.length > 0 && filteredSignals.length === 0 && (
                 <div className="alert alert-secondary">No signals match that search. Clear it to see all {signals.length} signals.</div>
@@ -1002,7 +1002,7 @@ export default function Home() {
                         <p className="small mb-1">{s.reason}</p>
                         <p className="small text-warning mb-2"><strong>Caution:</strong> {s.caution}</p>
                         <div className="d-flex gap-2 flex-wrap">
-                          {s.isNewToday && <span className="badge bg-success">New today</span>}
+                          {s.isNewToday && <span className="badge bg-secondary">In Nov 25 sample</span>}
                           {mode === "personal" && heldSymbols.has(s.symbol) && <span className="badge bg-warning text-dark">★ You hold this</span>}
                           {mode === "personal" && watchlist.includes(s.symbol) && <span className="badge bg-info">☆ On your watchlist</span>}
                           <button className="btn btn-sm btn-outline-success" onClick={() => openBuyModal(s.symbol, "1000")}>Paper buy $1,000</button>
@@ -1352,7 +1352,7 @@ export default function Home() {
               </div>
 
               <h3 className="h6 mt-4">Open paper positions</h3>
-              {positions.length === 0 ? <p className="text-muted">No open paper positions yet — buy above, or use a one-tap paper buy from Today&apos;s Buy Signals.</p> : (
+              {positions.length === 0 ? <p className="text-muted">No open paper positions yet — buy above, or use a paper buy from Sample Signals (Nov 25).</p> : (
                 <div className="table-responsive"><table className="table table-striped table-hover align-middle">
                   <thead><tr><th>Stock</th><th>Shares</th><th>Avg cost</th><th>Price</th><th>Value</th><th>P&amp;L</th><th>Account</th><th></th></tr></thead>
                   <tbody>
@@ -1517,10 +1517,10 @@ export default function Home() {
 
           {view === "robo" && (
             <section className="pt-3">
-              <h2 className="h4">InvestEasy Robo — adaptive mode</h2>
-              <p className="text-muted">Fidelity Go + Wealthsimple hybrid. Unlike questionnaire robos with a fixed target, this one tilts allocation on the sample signals — and says why in plain language. {mode === "personal" ? "Personal mode: tilts reflect your own portfolio signals." : "Shared mode: tilts use the impersonal universe only."}</p>
+              <h2 className="h4">Robo Illustration — sample-data tilt (not advice)</h2>
+              <p className="text-muted">Fidelity Go + Wealthsimple hybrid. Unlike questionnaire robos with a fixed target, this illustration tilts a hypothetical allocation on the stale Nov 25 sample signals — and says why in plain language. It is not a recommendation for your money. {mode === "personal" ? "Personal mode: illustration reflects your paper portfolio signals." : "Shared mode: illustration uses the impersonal universe only."}</p>
               <div className="table-responsive"><table className="table table-striped table-hover align-middle">
-                <thead><tr><th>Sleeve</th><th>Base</th><th>Tilt now</th><th>Change</th><th>Why, in plain language</th></tr></thead>
+                <thead><tr><th>Sleeve</th><th>Base</th><th>Sample tilt</th><th>Change</th><th>Why, in plain language</th></tr></thead>
                 <tbody>
                   {robo.map((r) => (
                     <tr key={r.sleeve}>
