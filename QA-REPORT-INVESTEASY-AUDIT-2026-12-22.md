@@ -368,3 +368,94 @@ Home corrected in place.
   CSP `'unsafe-inline'` + Genie-API rate-limit residuals unchanged.
 - Independent tester / parent re-UAT next. No promotion, main merge
   separate approval.
+
+---
+
+## Re-UAT nav fix — anchor scroll / Back dead / sister link (Dec 22, 2026, Preview only)
+
+Parent re-UAT defects on Preview `investeasy-3uivr2z45` (tester
+PROMOTION-READY conditional). Branch `investeasy-reconcile-main-20261222`,
+code commit `e3691e5`. Preview:
+https://investeasy-a1epnt5cx-rtumma756.vercel.app
+(deployment `dpl_GuFHZaJno43RbXTAgxjqjWanadDx`, target: null = Preview,
+git-triggered by the branch push — the one Preview for this round).
+Production untouched; main NOT merged; no promotion. This report update
+is a `[skip ci]` docs commit (no second Preview build).
+
+### Root causes (reproduced locally, headless Chromium vs `next start`)
+
+1. **Anchor scroll** — landing `#features`/`#how-it-works`/`#free` jumps
+   parked the section heading at viewport top 0, underneath the 61px
+   sticky landing nav (no `scroll-padding-top` anywhere). In-app, a view
+   change kept the previous view's scroll position (deep Top 500 scroll
+   2500px carried into Signals), so the new view opened mid-page.
+2. **Back dead** — `setView` pushed a history entry on every nav click,
+   including clicking the already-active view (and Home from plain
+   `/app`), so one Back press stayed on the same view. Stock detail's
+   in-app Back pushed a fresh entry, so browser Back looped back into
+   the stock. Browser auto scroll-restoration also overrode the view
+   reset on Back/Forward (landed at scrollY 2351 mid-page).
+3. **Sister link** — all 8 sister-app links (IndiaInvest ×5, Strategy
+   Lab/Pilotfolio ×3; 2 landing + 6 in-app) used `target="_blank"`,
+   whose popup is blocked/dead in in-app webviews and shows no change
+   in the current tab. Both destinations verified live (200) — the
+   links, not the sister apps, were the defect.
+
+### Fixes
+
+- `app/globals.css`: `html { scroll-padding-top: 76px }` — anchor
+  targets clear the sticky bar.
+- `components/InvestEasyApp.tsx`: `setView` canonicalises in place
+  (`replaceState`) instead of pushing when the target view is already
+  showing (incl. plain `/app` == Home); view change and hash restore
+  (Back/Forward/reload) scroll to the heading with
+  `behavior:"instant"` (Bootstrap smooth-scroll otherwise animates the
+  reset ~1s); `history.scrollRestoration="manual"` while the app is
+  mounted, restored to `"auto"` on unmount so landing anchor/Back
+  behaviour is unchanged; stock-detail Back consumes its history entry
+  (`history.back()`) when opened in-app, falls back to
+  `setView(detailFrom)` for deep-linked stock views.
+- `app/page.tsx` + `components/InvestEasyApp.tsx`: sister links navigate
+  same-tab (no `target="_blank"`); browser Back returns here.
+- Labels/logic untouched: Beta/paper-only/stale Nov 25 2026 sample
+  (computed age)/never advice, 19 BOS-confirmed sample setups, Genie
+  Talk-only, CSP/CSRF/body-cap guards unchanged.
+
+### Evidence
+
+- `npm test` 30/30 (24 prior + 6 new `tests/nav-fixes-20261222.test.mjs`:
+  scroll-padding ≥ sticky height, every landing anchor id exists,
+  scroll-to-top + scroll-restoration wiring, duplicate-push guard,
+  stock Back history consumption, sister links same-tab with all 8
+  destinations intact, every NAV id / `setView` target / landing hash
+  resolves to a valid view). `npx tsc --noEmit` clean; `npm run build`
+  clean (`/` + `/app` static); `bash tests/zones.sh` GREEN.
+- Runtime probe `tests/nav-regression-probe.cjs` 16/16 vs local
+  production server (1280px): anchor headings land at 76px (nav bottom
+  61px); deep-scroll view change → scrollY 0; active-nav click then one
+  Back → previous view at top, Forward restores; stock in-app Back →
+  Top 20, browser Back does not reopen the stock; landing CTA →
+  Signals → Paper → Back → Signals → Back → landing → Forward →
+  Signals; sister link same-tab (destination intercepted locally) and
+  Back returns. Phone 390px spot-check: hero anchor heading 76px,
+  mobile-nav view change scrollY 0 with active item visible in strip,
+  Back restores at top. No page errors.
+- Preview minimal probes: `GET /` 200, `GET /app` 200; CSP +
+  Permissions-Policy microphone=(self) + nosniff + X-Frame-Options
+  DENY present, no X-Powered-By; landing HTML carries Beta/Paper-only/
+  never-advice/"27 days old"/sample-setups labels, IndiaInvest link,
+  zero `target="_blank"`. (Nav behaviour proven locally above; hash is
+  client-side, not re-probed on Preview — low burn.)
+
+### Residuals / not claimed
+
+- Same-tab sister navigation is a deliberate behaviour change (was new
+  tab): Back returns to InvestEasy; a user who wanted a second tab can
+  long-press/right-click. Flagged for parent/tester confirmation.
+- Back/Forward in-app now lands at the view heading, not the previous
+  scroll position (predictable over restoration, per the defect).
+- Real-phone/mic Genie Talk not verified this round; CSP
+  `'unsafe-inline'` + Genie-API rate-limit residuals unchanged; 19 vs
+  40 signals decision unchanged.
+- Independent tester / parent re-UAT next. No promotion, main merge
+  separate approval.
