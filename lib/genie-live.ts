@@ -790,14 +790,14 @@ export class GenieLiveSession {
 export const MARKET_SNAPSHOT_TOOL: FunctionDeclaration = {
   name: "getMarketSnapshot",
   description:
-    "Get the InvestEasy market snapshot from the app's bundled sample data (as of Nov 25, 2026 — not live quotes): market regime, top signals with entry/stop/target, best and worst sectors, the robo tilt, the paper-trading balance, and upcoming calendar items. Call this when the user asks about anything not already in the conversation context, or when you need the current app numbers. It costs nothing — it reads data already loaded in the app.",
+    "Get the InvestEasy stale-sample snapshot from the app's bundled sample data (as of Nov 25, 2026 — frozen figures with computed age, not live quotes, never advice): sample market regime, highest-scored sample setups with entry/stop/target, best and worst sample sectors, the hypothetical robo illustration (not a recommendation), the paper-trading balance at sample prices, and bundled sample calendar items. Call this when the user asks about anything not already in the conversation context, or when you need the app's sample numbers. It never fetches fresh/live data. It costs nothing — it reads data already loaded in the app.",
   parametersJsonSchema: {
     type: "object",
     properties: {
       symbols: {
         type: "array",
         items: { type: "string" },
-        description: "Optional NSE symbols to look up (e.g. RELIANCE, TCS).",
+        description: "Optional US/Canadian symbols from the sample universe to look up (e.g. NVDA, SHOP).",
       },
       include: {
         type: "array",

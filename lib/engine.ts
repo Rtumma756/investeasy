@@ -301,11 +301,11 @@ export function roboAllocation(stocks: Stock[], regimeLabel: string): Array<{
   const cashTilt = 100 - (aiTilt + enTilt + broadTilt + utilTilt);
   const regimeShort = regimeLabel.toLowerCase();
   return [
-    { sleeve: "AI leaders", basePct: 25, tiltPct: aiTilt, reason: aiAvg >= 60 ? `AI cluster scores ${aiAvg.toFixed(0)}/100 — tilting up from 25% to ${aiTilt}%.` : aiAvg >= 50 ? `AI cluster scores ${aiAvg.toFixed(0)}/100 — adding modestly to the sleeve (25% → ${aiTilt}%) while the cluster holds above 50.` : `AI cluster scores ${aiAvg.toFixed(0)}/100 — trimming the sleeve to ${aiTilt}%.` },
-    { sleeve: "Energy / power", basePct: 15, tiltPct: enTilt, reason: enAvg >= 55 ? `Energy followers confirm the Power-Chain — tilting up to ${enTilt}%.` : `Energy scores ${enAvg.toFixed(0)}/100 — holding near base weight.` },
-    { sleeve: "Broad market (S&P/TSX)", basePct: 35, tiltPct: broadTilt, reason: `Trimmed to fund the AI and energy tilts while the regime is ${regimeShort}.` },
-    { sleeve: "Utilities / dividends", basePct: 10, tiltPct: utilTilt, reason: "Steady sleeve; slight trim as rates stay higher for longer." },
-    { sleeve: "Cash / T-bills", basePct: 15, tiltPct: cashTilt, reason: antRisk ? `Cash held at ${cashTilt}% ahead of the ANT Dec 15 unlock — dry powder for the supply event, not deployed into the tilt.` : `Cash at ${cashTilt}% — dry powder for the next demand-zone entry.` },
+    { sleeve: "AI leaders", basePct: 25, tiltPct: aiTilt, reason: aiAvg >= 60 ? `AI cluster scores ${aiAvg.toFixed(0)}/100 in the stale sample — illustration shows ${aiTilt}% vs 25% base (hypothetical, not advice).` : aiAvg >= 50 ? `AI cluster scores ${aiAvg.toFixed(0)}/100 in the stale sample — illustration shows ${aiTilt}% vs 25% base while the cluster holds above 50 (hypothetical, not advice).` : `AI cluster scores ${aiAvg.toFixed(0)}/100 in the stale sample — illustration shows ${aiTilt}% vs 25% base (hypothetical, not advice).` },
+    { sleeve: "Energy / power", basePct: 15, tiltPct: enTilt, reason: enAvg >= 55 ? `Energy followers confirm the sample Power-Chain — illustration shows ${enTilt}% vs 15% base (hypothetical, not advice).` : `Energy scores ${enAvg.toFixed(0)}/100 in the stale sample — illustration holds near base weight (hypothetical, not advice).` },
+    { sleeve: "Broad market (S&P/TSX)", basePct: 35, tiltPct: broadTilt, reason: `Illustration shows a lower broad-market weight alongside the AI/energy sleeves while the sample regime is ${regimeShort} (hypothetical, not advice).` },
+    { sleeve: "Utilities / dividends", basePct: 10, tiltPct: utilTilt, reason: "Steady sleeve in the illustration; slightly below base as sample rates stay higher for longer (hypothetical, not advice)." },
+    { sleeve: "Cash / T-bills", basePct: 15, tiltPct: cashTilt, reason: antRisk ? `Illustration holds cash at ${cashTilt}% ahead of the ANT Dec 15 unlock in the sample calendar (hypothetical, not advice).` : `Illustration holds cash at ${cashTilt}% (hypothetical, not advice).` },
   ];
 }
 

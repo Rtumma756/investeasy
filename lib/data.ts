@@ -239,7 +239,7 @@ export const ANT_UNLOCKS = [
 
 export const CALENDAR_EVENTS: CalendarEvent[] = [
   { date: "Dec 2, 2026", title: "ANT — Nasdaq-100 entry watch", kind: "economic", detail: "Anthropic (ANT) Nasdaq-100 inclusion date noted in research; index flows can move the name.", impact: "medium" },
-  { date: "Dec 15, 2026", title: "ANT lock-up unlock — 303M shares", kind: "unlock", detail: "First Anthropic lock-up expiry. Supply shock sized as % of float; ranking and robo tilt treat ANT as high-supply-risk into the date.", impact: "high" },
+  { date: "Dec 15, 2026", title: "ANT lock-up unlock — 303M shares", kind: "unlock", detail: "First Anthropic lock-up expiry. Supply shock sized as % of float; sample ranking and robo illustration treat ANT as high-supply-risk into the date (stale sample, never advice).", impact: "high" },
   { date: "Dec 18, 2026", title: "NVDA — earnings (expected window)", kind: "earnings", detail: "AI leader earnings; Power-Chain leader confirmation depends on the print.", impact: "high" },
   { date: "Jan 5, 2027", title: "ANT lock-up unlock — 303M shares", kind: "unlock", detail: "Second Anthropic tranche.", impact: "high" },
   { date: "Jan 19, 2027", title: "ANT lock-up unlock — 353M shares", kind: "unlock", detail: "Third Anthropic tranche.", impact: "high" },
@@ -268,7 +268,7 @@ export const LEARN_LESSONS = [
   { title: "The 1% risk rule", body: "Risk at most 1% of the account on any one trade. On a $100,000 paper account that is $1,000. Position size comes from the distance to the stop, not from a feeling." },
   { title: "Walk-forward testing, honestly", body: "Tune on year 1, test on year 2 which the tuner never saw. If performance decays, the app flags it instead of hiding it. A strategy that only works in-sample is not a strategy." },
   { title: "What a lock-up unlock does", body: "When IPO lock-ups expire, insiders can sell. Anthropic's first four tranches roughly double the float between December and February. More shares for sale is supply — the calendar sizes it as % of float, not just a date." },
-  { title: "Power-Chain, in one sentence", body: "When an AI leader confirms a buy, the linked energy follower is armed — and only fires if it confirms too. If the leader fails, the chain cancels and says why." },
+  { title: "Power-Chain, in one sentence", body: "When an AI leader confirms in the sample, the linked energy follower is armed (paper-only) — and only fires if it confirms too. If the leader fails, the chain cancels and says why. Signals only, never advice." },
   { title: "Paper trading is the whole point", body: "Every signal here is paper-only. No broker is connected, no live order is placed. Test the idea with virtual money first, and judge it on its paper record." },
 ];
 

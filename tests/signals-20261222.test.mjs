@@ -50,7 +50,7 @@ test("advice/today labels removed; stale sample wording present", () => {
   }
   assert.ok(!genie.includes("Today's Buy Signals"), "genie must not contain Today's Buy Signals");
   assert.match(page, /Sample Signals \(Nov 25\)/);
-  assert.match(page, /Top 20 Screen/);
+  assert.match(page, /Top 20 Sample Screen/);
   assert.match(page, /Robo Illustration/);
   assert.match(page, /never advice/);
 });
