@@ -7,7 +7,7 @@
  * barge-in (interrupt Genie mid-sentence) and sub-second turn-taking.
  * English only — this app has no language toggle.
  *
- * Free tier: model gemini-3.8-live on the Gemini free tier ($0 at the
+ * Free tier: model gemini-4-live (seamless fallback gemini-3.8-live) on the Gemini free tier ($0 at the
  * user's usage; input/output audio free up to the published caps, hard
  * stop on 429 — no charge). The browser never sees the API key: the
  * session connects with a short-lived ephemeral token minted by
@@ -36,13 +36,22 @@
 import {
   GoogleGenAI,
   Modality,
+  ThinkingLevel,
   type FunctionDeclaration,
   type LiveServerMessage,
   type Session,
   type Tool,
 } from "@google/genai";
 
-export const LIVE_MODEL = "gemini-3.8-live";
+export const LIVE_MODEL = "gemini-4-live";
+/** Seamless fallback if the primary Live model cannot start (connect
+ * error, early close, or its free-tier quota is exhausted): same
+ * session, same voice, fresh token locked to this model. Only if this
+ * also fails does Talk drop to the existing TTS/browser voice path. */
+export const LIVE_FALLBACK_MODEL = "gemini-3.8-live";
+export const LIVE_MODELS = [LIVE_MODEL, LIVE_FALLBACK_MODEL] as const;
+/** One consistent Genie voice on every Live model and the TTS route. */
+export const LIVE_VOICE = "Kore";
 /** Mic in: 16 kHz 16-bit PCM mono. Model out: 24 kHz 16-bit PCM mono. */
 export const LIVE_INPUT_RATE = 16000;
 export const LIVE_OUTPUT_RATE = 24000;
@@ -185,7 +194,8 @@ function isRateLimitError(e: unknown): boolean {
 }
 
 export interface GenieLiveOptions {
-  fetchToken: () => Promise<LiveFetchTokenResult>;
+  /** Mint a token locked server-side to the given Live model. */
+  fetchToken: (model: string) => Promise<LiveFetchTokenResult>;
   lang: "en";
   systemInstruction: string;
   tools: Tool[];
@@ -208,6 +218,10 @@ export class GenieLiveSession {
   private state: LiveVoiceState = "connecting";
   private ended = false;
   private reconnectAttempts = 0;
+  private model: string = LIVE_MODEL;
+  private setupDone = false;
+  private fallbackTried = false;
+  private connectGen = 0;
   private lastActivityAt = 0;
   private idleTimer: ReturnType<typeof setInterval> | null = null;
   private maxSessionTimer: ReturnType<typeof setTimeout> | null = null;
@@ -236,6 +250,7 @@ export class GenieLiveSession {
       state: this.state,
       playing: this.playSources.size > 0,
       hasResumptionHandle: this.resumptionHandle !== null,
+      model: this.model,
     };
   }
 
@@ -257,18 +272,6 @@ export class GenieLiveSession {
       this.fail("unsupported");
       return;
     }
-    const tokenResult = await this.opts.fetchToken();
-    if (this.ended) return;
-    if (!tokenResult.token) {
-      this.fail(
-        tokenResult.error === "rate-limited"
-          ? "rate-limited"
-          : tokenResult.error === "no-key"
-            ? "no-key"
-            : "unavailable",
-      );
-      return;
-    }
     try {
       await this.startMic();
     } catch (e) {
@@ -278,17 +281,43 @@ export class GenieLiveSession {
       return;
     }
     if (this.ended) return;
-    try {
-      await this.connectLive(tokenResult.token, null);
-    } catch (e) {
+    // Primary gemini-4-live first; on any start failure (token, quota,
+    // connect) retry seamlessly on gemini-3.8-live before giving up to
+    // the TTS/browser voice fallback. A missing key fails at once —
+    // the fallback model needs the same key.
+    let lastKind: LiveFailureKind = "unavailable";
+    for (const model of LIVE_MODELS) {
       if (this.ended) return;
-      this.fail(isRateLimitError(e) ? "rate-limited" : "unavailable");
-      return;
+      this.model = model;
+      if (model === LIVE_FALLBACK_MODEL) this.fallbackTried = true;
+      const tokenResult = await this.opts.fetchToken(model);
+      if (this.ended) return;
+      if (!tokenResult.token) {
+        if (tokenResult.error === "no-key") {
+          this.fail("no-key");
+          return;
+        }
+        lastKind = tokenResult.error === "rate-limited" ? "rate-limited" : "unavailable";
+        continue;
+      }
+      try {
+        await this.connectLive(tokenResult.token, null, model);
+        this.startTimers();
+        return;
+      } catch (e) {
+        if (this.ended) return;
+        lastKind = isRateLimitError(e) ? "rate-limited" : "unavailable";
+      }
     }
-    this.startTimers();
+    this.fail(lastKind);
   }
 
-  private async connectLive(token: string, resumptionHandle: string | null): Promise<void> {
+  private async connectLive(
+    token: string,
+    resumptionHandle: string | null,
+    model: string,
+  ): Promise<void> {
+    const gen = ++this.connectGen;
     const config: Record<string, unknown> = {
       responseModalities: [Modality.AUDIO],
       systemInstruction: this.opts.systemInstruction,
@@ -296,15 +325,35 @@ export class GenieLiveSession {
       sessionResumption: resumptionHandle ? { handle: resumptionHandle } : {},
       inputAudioTranscription: {},
       outputAudioTranscription: {},
+      // Same voice on the primary, the fallback, and the TTS route.
+      speechConfig: {
+        voiceConfig: { prebuiltVoiceConfig: { voiceName: LIVE_VOICE } },
+      },
+      // Fastest turn-taking on gemini-4-live. The installed SDK schema
+      // supports thinkingConfig.thinkingLevel (ThinkingLevel.MINIMAL);
+      // omitted on the fallback model, which may reject thinking config.
+      ...(model === LIVE_MODEL
+        ? { thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL } }
+        : {}),
     };
     const callbacks = {
       onopen: () => {
+        if (gen !== this.connectGen) return;
         this.touchActivity();
         this.setState("listening");
       },
-      onmessage: (msg: LiveServerMessage) => this.handleMessage(msg),
+      onmessage: (msg: LiveServerMessage) => {
+        if (gen !== this.connectGen) return;
+        this.handleMessage(msg);
+      },
       onerror: (e: unknown) => {
-        if (this.ended) return;
+        if (this.ended || gen !== this.connectGen) return;
+        // Died before setup (e.g. primary model unavailable/quota):
+        // switch models seamlessly instead of dropping to browser voice.
+        if (!this.setupDone && !this.fallbackTried) {
+          void this.tryModelFallback();
+          return;
+        }
         if (isRateLimitError(e)) {
           this.fail("rate-limited");
           return;
@@ -312,20 +361,24 @@ export class GenieLiveSession {
         this.handleUnexpectedClose();
       },
       onclose: () => {
-        if (this.ended) return;
+        if (this.ended || gen !== this.connectGen) return;
+        if (!this.setupDone && !this.fallbackTried) {
+          void this.tryModelFallback();
+          return;
+        }
         this.handleUnexpectedClose();
       },
     };
     const hook = getTestHook();
     if (hook?.connect) {
-      this.session = await hook.connect({ model: LIVE_MODEL, config, callbacks });
+      this.session = await hook.connect({ model, config, callbacks });
     } else {
       const ai = new GoogleGenAI({
         apiKey: token,
         httpOptions: { apiVersion: "v1beta" },
       });
       this.session = (await ai.live.connect({
-        model: LIVE_MODEL,
+        model,
         config: config as never,
         callbacks: callbacks as never,
       })) as unknown as LiveSessionLike;
@@ -336,6 +389,7 @@ export class GenieLiveSession {
     if (this.ended) return;
     const content = msg.serverContent;
     if (msg.setupComplete) {
+      this.setupDone = true;
       this.touchActivity();
       this.setState("listening");
     }
@@ -448,7 +502,7 @@ export class GenieLiveSession {
     if (this.ended) return;
     this.closeSessionOnly();
     this.stopPlayback();
-    const tokenResult = await this.opts.fetchToken();
+    const tokenResult = await this.opts.fetchToken(this.model);
     if (this.ended) return;
     if (!tokenResult.token) {
       this.fail(
@@ -461,8 +515,39 @@ export class GenieLiveSession {
       return;
     }
     try {
-      await this.connectLive(tokenResult.token, this.resumptionHandle);
+      await this.connectLive(tokenResult.token, this.resumptionHandle, this.model);
       this.touchActivity();
+    } catch (e) {
+      if (this.ended) return;
+      this.fail(isRateLimitError(e) ? "rate-limited" : "unavailable");
+    }
+  }
+
+  /** Primary model died before setup: reconnect on the fallback model
+   * with a fresh token locked to it — same mic, same voice, no user
+   * action. Only a failure here surfaces to the TTS/browser fallback. */
+  private async tryModelFallback() {
+    if (this.ended || this.fallbackTried) return;
+    this.fallbackTried = true;
+    this.model = LIVE_FALLBACK_MODEL;
+    this.closeSessionOnly();
+    this.stopPlayback();
+    const tokenResult = await this.opts.fetchToken(LIVE_FALLBACK_MODEL);
+    if (this.ended) return;
+    if (!tokenResult.token) {
+      this.fail(
+        tokenResult.error === "rate-limited"
+          ? "rate-limited"
+          : tokenResult.error === "no-key"
+            ? "no-key"
+            : "unavailable",
+      );
+      return;
+    }
+    try {
+      await this.connectLive(tokenResult.token, null, LIVE_FALLBACK_MODEL);
+      this.touchActivity();
+      this.startTimers();
     } catch (e) {
       if (this.ended) return;
       this.fail(isRateLimitError(e) ? "rate-limited" : "unavailable");
@@ -705,14 +790,14 @@ export class GenieLiveSession {
 export const MARKET_SNAPSHOT_TOOL: FunctionDeclaration = {
   name: "getMarketSnapshot",
   description:
-    "Get the latest InvestEasy market snapshot from the app's live data: market regime, top signals with entry/stop/target, best and worst sectors, the robo tilt, the paper-trading balance, and upcoming calendar items. Call this when the user asks about anything not already in the conversation context, or when you need fresh numbers. It costs nothing — it reads data already loaded in the app.",
+    "Get the InvestEasy stale-sample snapshot from the app's bundled sample data (as of Nov 25, 2026 — frozen figures with computed age, not live quotes, never advice): sample market regime, highest-scored sample setups with entry/stop/target, best and worst sample sectors, the hypothetical robo illustration (not a recommendation), the paper-trading balance at sample prices, and bundled sample calendar items. Call this when the user asks about anything not already in the conversation context, or when you need the app's sample numbers. It never fetches fresh/live data. It costs nothing — it reads data already loaded in the app.",
   parametersJsonSchema: {
     type: "object",
     properties: {
       symbols: {
         type: "array",
         items: { type: "string" },
-        description: "Optional NSE symbols to look up (e.g. RELIANCE, TCS).",
+        description: "Optional US/Canadian symbols from the sample universe to look up (e.g. NVDA, SHOP).",
       },
       include: {
         type: "array",

@@ -51,9 +51,9 @@ function findChrome() {
 }
 
 const VIEWS = [
-  'Home', 'Top 20 Buy', 'Top 500 Ranking', "Today's Buy Signals",
-  'Supply & Demand', 'Linkage & Power-Chain', 'Backtest & Time Machine',
-  'Paper Trading', 'Portfolio', 'Calendar', 'Journal', 'InvestEasy Robo',
+  'Home', 'Top 20 Sample Screen', 'Top 500 Sample Ranking', "Sample Signals (Nov 25)",
+  'Supply & Demand (Sample)', 'Linkage & Power-Chain (Sample)', 'Backtest & Time Machine (Sample)',
+  'Paper Trading', 'Portfolio', 'Sample Calendar', 'Journal', 'Robo Illustration (Not Advice)',
   'Learn & Brokers',
 ];
 
@@ -184,7 +184,7 @@ async function measureBadge(page) {
     // Top 20 (price at 95.7% of its ladder — the badge-clamp edge case).
     for (const [from, sym] of [['signals', 'XOM'], ['top20', 'BA']]) {
       try {
-        await page.locator(`${navSel}:has-text("${from === 'signals' ? "Today's Buy Signals" : 'Top 20 Buy'}")`).first().click();
+        await page.locator(`${navSel}:has-text("${from === 'signals' ? "Sample Signals (Nov 25)" : 'Top 20 Sample Screen'}")`).first().click();
         await page.waitForTimeout(900);
         await page.locator(`button[aria-label="View ${sym} details"]`).first().click();
         await page.waitForTimeout(900);

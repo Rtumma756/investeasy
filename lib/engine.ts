@@ -28,10 +28,12 @@ export function computeRegime(stocks: Stock[]): { label: string; detail: string 
   return { label, detail: `${Math.round(breadth * 100)}% of the universe is in an uptrend; average score ${avgScore.toFixed(0)}. Standard sizing; require BOS confirmation.` };
 }
 
-/** Today's buy signals: score >= 45 AND in a BOS-confirmed demand zone, trend not down.
+/** Sample signals (bundled Nov 25, 2026 snapshot — stale, not live, never advice):
+ * score >= 45 AND in a BOS-confirmed demand zone, trend not down.
  * Zones come from each stock's own daily bars (see deriveZones in data.ts);
  * the BOS gate is the app's own requirement (bosRequired; the Mixed / choppy
- * regime requires BOS confirmation). R:R is exactly 2.5:1 by construction. */
+ * regime requires BOS confirmation). R:R is exactly 2.5:1 by construction.
+ * Paper-only setups. */
 export function todaysSignals(stocks: Stock[], regimeLabel: string): Signal[] {
   const aiLeaders = ["NVDA", "AMZN", "MSFT"];
   const energyFollowers = ["XOM", "CVX", "COP", "OXY", "SLB", "NEE"];
@@ -80,7 +82,7 @@ export function todaysSignals(stocks: Stock[], regimeLabel: string): Signal[] {
            there too. */
         reason: `${s.symbol} is in a demand zone after a break of structure, with a composite score of ${s.score}/100 (momentum ${s.momentum}, S&D setup ${s.sdSetup}).`,
         caution,
-        isNewToday: i % 3 === 0,
+        isNewToday: i % 3 === 0, // sample-snapshot flag only; UI labels it "In Nov 25 sample", never "today"
       };
     });
 }
@@ -269,7 +271,7 @@ export function powerChains(stocks: Stock[]): PowerChain[] {
       leader: "NVDA",
       followers: ["XOM", "NEE"],
       status: "confirmed",
-      reason: `NVDA ${px(nvda)} in a demand zone (${dz(nvda)}, score ${nvda.score}/100). XOM confirmed on its own setup — it is a live signal; NEE is armed and waiting.`,
+      reason: `NVDA ${px(nvda)} in a demand zone (${dz(nvda)}, score ${nvda.score}/100). XOM confirmed on its own setup — it is a Nov 25 sample signal (stale, not advice); NEE is armed and waiting.`,
       steps: [
         { name: "Leader confirms", symbol: "NVDA", state: "confirmed", detail: `Demand zone ${dz(nvda)}, score ${nvda.score}/100.` },
         { name: "Follower arms", symbol: "XOM", state: "confirmed", detail: `XOM in demand zone ${dz(xom)}, RSI ${xom.rsi} — confirmed after the leader.` },
@@ -327,8 +329,9 @@ export function lossLimitCheck(): {
   };
 }
 
-/** InvestEasy robo: allocation tilts on live signals, with a plain-language reason.
- * Cash is the residual (100 − the other sleeves), so the "Tilt now" column
+/** InvestEasy robo (illustrative, sample-data only — never advice): allocation
+ * tilts on the stale Nov 25 sample signals, with a plain-language reason.
+ * Cash is the residual (100 − the other sleeves), so the "Sample tilt" column
  * always sums to 100%. Reasons are written from the same numbers shown. */
 export function roboAllocation(stocks: Stock[], regimeLabel: string): Array<{
   sleeve: string; basePct: number; tiltPct: number; reason: string;
@@ -345,11 +348,11 @@ export function roboAllocation(stocks: Stock[], regimeLabel: string): Array<{
   const cashTilt = 100 - (aiTilt + enTilt + broadTilt + utilTilt);
   const regimeShort = regimeLabel.toLowerCase();
   return [
-    { sleeve: "AI leaders", basePct: 25, tiltPct: aiTilt, reason: aiAvg >= 60 ? `AI cluster scores ${aiAvg.toFixed(0)}/100 — tilting up from 25% to ${aiTilt}%.` : aiAvg >= 50 ? `AI cluster scores ${aiAvg.toFixed(0)}/100 — adding modestly to the sleeve (25% → ${aiTilt}%) while the cluster holds above 50.` : `AI cluster scores ${aiAvg.toFixed(0)}/100 — trimming the sleeve to ${aiTilt}%.` },
-    { sleeve: "Energy / power", basePct: 15, tiltPct: enTilt, reason: enAvg >= 55 ? `Energy followers confirm the Power-Chain — tilting up to ${enTilt}%.` : `Energy scores ${enAvg.toFixed(0)}/100 — holding near base weight.` },
-    { sleeve: "Broad market (S&P/TSX)", basePct: 35, tiltPct: broadTilt, reason: `Trimmed to fund the AI and energy tilts while the regime is ${regimeShort}.` },
-    { sleeve: "Utilities / dividends", basePct: 10, tiltPct: utilTilt, reason: "Steady sleeve; slight trim as rates stay higher for longer." },
-    { sleeve: "Cash / T-bills", basePct: 15, tiltPct: cashTilt, reason: antRisk ? `Cash held at ${cashTilt}% ahead of the ANT Dec 15 unlock — dry powder for the supply event, not deployed into the tilt.` : `Cash at ${cashTilt}% — dry powder for the next demand-zone entry.` },
+    { sleeve: "AI leaders", basePct: 25, tiltPct: aiTilt, reason: aiAvg >= 60 ? `AI cluster scores ${aiAvg.toFixed(0)}/100 in the stale sample — illustration shows ${aiTilt}% vs 25% base (hypothetical, not advice).` : aiAvg >= 50 ? `AI cluster scores ${aiAvg.toFixed(0)}/100 in the stale sample — illustration shows ${aiTilt}% vs 25% base while the cluster holds above 50 (hypothetical, not advice).` : `AI cluster scores ${aiAvg.toFixed(0)}/100 in the stale sample — illustration shows ${aiTilt}% vs 25% base (hypothetical, not advice).` },
+    { sleeve: "Energy / power", basePct: 15, tiltPct: enTilt, reason: enAvg >= 55 ? `Energy followers confirm the sample Power-Chain — illustration shows ${enTilt}% vs 15% base (hypothetical, not advice).` : `Energy scores ${enAvg.toFixed(0)}/100 in the stale sample — illustration holds near base weight (hypothetical, not advice).` },
+    { sleeve: "Broad market (S&P/TSX)", basePct: 35, tiltPct: broadTilt, reason: `Illustration shows a lower broad-market weight alongside the AI/energy sleeves while the sample regime is ${regimeShort} (hypothetical, not advice).` },
+    { sleeve: "Utilities / dividends", basePct: 10, tiltPct: utilTilt, reason: "Steady sleeve in the illustration; slightly below base as sample rates stay higher for longer (hypothetical, not advice)." },
+    { sleeve: "Cash / T-bills", basePct: 15, tiltPct: cashTilt, reason: antRisk ? `Illustration holds cash at ${cashTilt}% ahead of the ANT Dec 15 unlock in the sample calendar (hypothetical, not advice).` : `Illustration holds cash at ${cashTilt}% (hypothetical, not advice).` },
   ];
 }
 

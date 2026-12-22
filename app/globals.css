@@ -7,6 +7,54 @@
   --bs-link-hover-color: #1d4ed8;
 }
 
+/* Overflow guard (Dec 22, 2026 audit): nothing may push the page
+   sideways on a phone. `clip` (not `hidden`) so the sticky sidebar /
+   topbar keep working; wide tables scroll inside .table-responsive. */
+html, body {
+  overflow-x: clip;
+  max-width: 100%;
+}
+
+/* 44px minimum touch targets (Dec 22, 2026 audit) — every interactive
+   control, phone and desktop. Inline links inside sentences are exempt
+   (they are text, not controls); everything button-like is covered. */
+.btn, .btn-sm, .sidebar-link, .mobile-nav .btn,
+.form-control, .form-select, .form-range,
+details > summary, .genie-live-more, .genie-fab, .genie-end {
+  min-height: 44px;
+}
+.btn, .btn-sm {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+}
+.sidebar-link {
+  display: flex;
+  align-items: center;
+}
+details > summary {
+  display: flex;
+  align-items: center;
+}
+.genie-live-more {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 0.25rem;
+}
+.btn-close {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+}
+.carousel-dot {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+}
+
 /* Realistic photographic backdrop (background layer only — no layout, spacing
    or structure changes). A photographic over-the-shoulder shot of a person
    checking stock charts on a monitor. The global scrim is light so the photo
@@ -388,9 +436,9 @@ body, .card, .table, .btn, .nav-link, .sidebar-link, .form-control, .form-select
 }
 
 .carousel-dot {
-  width: 34px;
-  height: 34px;
-  min-width: 34px;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -435,11 +483,11 @@ body, .card, .table, .btn, .nav-link, .sidebar-link, .form-control, .form-select
     background-repeat: no-repeat;
   }
   .hero { border-radius: 0.75rem; }
-  .btn { min-height: 40px; }
-  .btn-sm { min-height: 34px; }
-  .sidebar-link, .mobile-nav .btn { min-height: 40px; }
+  .btn { min-height: 44px; }
+  .btn-sm { min-height: 44px; }
+  .sidebar-link, .mobile-nav .btn { min-height: 44px; }
   .table { font-size: 0.9rem; }
-  details summary { cursor: pointer; min-height: 32px; }
+  details summary { cursor: pointer; min-height: 44px; }
 }
 
 /* ---------------- Print ---------------- */
@@ -708,4 +756,44 @@ body, .card, .table, .btn, .nav-link, .sidebar-link, .form-control, .form-select
   .landing-hero { border-radius: 0.75rem; padding: 1.5rem 1.25rem; margin-top: 1rem; }
   .landing-hero .display-5 { font-size: 2rem; }
   .landing-hero .btn-lg { min-height: 48px; }
+}
+
+/* Per-card stale-sample badge (Dec 22, 2026 UAT fix): wraps instead of
+   clipping/crowding at 390px, clear air above/below, never overflows its
+   card or table cell. Not interactive, so no touch-target size needed. */
+.stale-badge {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.3;
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 0.3rem 0.55rem;
+  margin: 0.15rem 0 0.6rem;
+  border-radius: 999px;
+  border: 1px solid rgba(217, 119, 6, 0.55);
+  background: rgba(245, 158, 11, 0.16);
+  color: #92400e;
+}
+[data-bs-theme="dark"] .stale-badge {
+  background: rgba(245, 158, 11, 0.22);
+  color: #fcd34d;
+  border-color: rgba(245, 158, 11, 0.65);
+}
+.stale-badge-compact {
+  font-size: 0.68rem;
+  padding: 0.2rem 0.45rem;
+  margin: 0.3rem 0 0.1rem;
+}
+/* Headings/badges/controls row spacing: wrap with gaps, no crowding. */
+.app-topbar .topbar-stale { flex: 1 1 220px; min-width: 0; overflow-wrap: anywhere; }
+.app-topbar .topbar-controls { row-gap: 0.5rem; }
+.card-body > h2, .card-body > h3 { overflow-wrap: anywhere; }
+@media (max-width: 767px) {
+  .app-topbar .topbar-controls { margin-left: 0 !important; }
+  .stale-badge { font-size: 0.7rem; }
+  .table .stale-badge-compact { max-width: 11rem; }
 }

@@ -3,7 +3,7 @@
  *
  * Client-side only: keyword/intent matching over a fixed knowledge base
  * in English only. No API key, no backend call, no cost, no LLM — Genie
- * answers (spoken, in Talk mode) from the app's live state (stocks, signals, Top 500 ranking,
+ * answers (spoken, in Talk mode) from the app's sample/paper state (stocks, signals, Top 500 sample ranking,
  * paper account, robo allocation, Power-Chain, backtests, calendar) and
  * from fixed guidance text about how each feature works.
  *
@@ -23,6 +23,7 @@
  * Genie never invents values: when the data is missing it says so.
  */
 import { BROKER_GUIDE } from "./data";
+import { sampleAgeDays, sampleAgeLabel, staleSampleBadge } from "./sample-age";
 import type {
   BacktestResult,
   CalendarEvent,
@@ -90,7 +91,7 @@ export const FREE_TIER_DETAILS =
   "The free tier costs nothing at your usage. The trade-off: Google may use your voice audio to improve its products. A paid Gemini plan costs about $0.84 a month at the same usage and does not use your audio to improve products. Nothing about the app changes — same Genie, same answers.";
 
 export const GREETING =
-  "Hello! I'm Genie, your voice helper for InvestEasy. Just speak — ask me what to look at today, about a stock, the top signals, paper trading, backtests or robo mode. What would you like to know?";
+  "Hello! I'm Genie, your voice helper for InvestEasy. Just speak — ask me about the Nov 25 sample screen, about a stock, the sample signals, paper trading, backtests or the robo illustration (not advice). What would you like to know?";
 
 /* ---------------- Formatting (dollars, this app) ---------------- */
 
@@ -163,10 +164,11 @@ function withDisclaimer(body: string): string {
   return `${body}\n\n${DISCLAIMER}`;
 }
 
-const DATA_LIMIT =
-  "Data note: the app's figures are a bundled sample as of Nov 25, 2026 — not live quotes. Daily history covers only about 62 bars (roughly 3 months); the 2-year validation runs on monthly bars (Nov 2024 – Nov 2026).";
+function dataLimit(): string {
+  return `Data note: ${staleSampleBadge()} — figures are frozen at that date, not live quotes, and recomputing only re-runs the rules on that same bundled sample (never a fresh fetch). Daily history covers only about 62 bars (roughly 3 months); the 2-year validation runs on monthly bars (Nov 2024 – Nov 2026).`;
+}
 
-/* ---------------- Contextual answers (from live app state) ---------------- */
+/* ---------------- Contextual answers (from sample/paper app state) ---------------- */
 
 function stockAnswer(stock: Stock, ctx: GenieContext): string {
   const sig = ctx.signals.find((s) => s.symbol === stock.symbol);
@@ -174,7 +176,7 @@ function stockAnswer(stock: Stock, ctx: GenieContext): string {
   const paper = ctx.paperPositions.find((p) => p.symbol === stock.symbol);
   const watched = ctx.watchlist.includes(stock.symbol);
   const sigPart = sig
-    ? ` It is also one of today's signals: entry ${usd2(sig.entry)}, stop ${usd2(sig.stop)}, target ${usd2(sig.target)} (R:R ${sig.rr.toFixed(1)}). ${sig.reason} Caution: ${sig.caution}`
+    ? ` It is also one of the Nov 25 sample signals (stale, not advice): entry ${usd2(sig.entry)}, stop ${usd2(sig.stop)}, target ${usd2(sig.target)} (R:R ${sig.rr.toFixed(1)}). ${sig.reason} Caution: ${sig.caution}`
     : "";
   const flags = [
     held ? `Held in the demo portfolio (${held.account})` : "",
@@ -184,12 +186,12 @@ function stockAnswer(stock: Stock, ctx: GenieContext): string {
     .filter(Boolean)
     .join(" · ");
   const body =
-    `${stock.name} (${stock.symbol}, ${stock.sector}, ${stock.country === "CA" ? "Canada" : "US"}) — ${usd2(stock.price)}, ${pct(changePct(stock), 2)} today (prev close ${usd2(stock.prevClose)}). ` +
+    `${stock.name} (${stock.symbol}, ${stock.sector}, ${stock.country === "CA" ? "Canada" : "US"}) — ${usd2(stock.price)}, ${pct(changePct(stock), 2)} vs prev close in the Nov 25 sample (prev close ${usd2(stock.prevClose)}). ` +
     `Score ${stock.score}/100 (momentum ${stock.momentum}, value ${stock.value}, quality ${stock.quality}, supply/demand setup ${stock.sdSetup}). ` +
     `Trend: ${stock.trend}. RSI ${Math.round(stock.rsi)}. Beta ${stock.beta}. Price is in the ${stock.zone} zone — demand ${usd2(stock.demandLow)}–${usd2(stock.demandHigh)}, supply ${usd2(stock.supplyLow)}–${usd2(stock.supplyHigh)}. ` +
     `Dividend yield ${stock.divYield ? `${stock.divYield.toFixed(1)}%` : "—"}, market cap ${mcapB(stock.marketCapB)}.${sigPart}` +
     (flags ? `\n${flags}.` : "") +
-    `\n${DATA_LIMIT}`;
+    `\n${dataLimit()}`;
   return withDisclaimer(body);
 }
 
@@ -197,14 +199,14 @@ function whyDownAnswer(stock: Stock, ctx: GenieContext): string {
   const chg = changePct(stock);
   if (chg >= 0) {
     return withDisclaimer(
-      `${stock.symbol} is not down today — it is ${pct(chg, 2)} at ${usd2(stock.price)} (prev close ${usd2(stock.prevClose)}). ` +
-        `Score ${stock.score}/100, trend ${stock.trend}, RSI ${Math.round(stock.rsi)}, in the ${stock.zone} zone.\n${DATA_LIMIT}`,
+      `${stock.symbol} is not down in the Nov 25 sample — it is ${pct(chg, 2)} at ${usd2(stock.price)} (prev close ${usd2(stock.prevClose)}). ` +
+        `Score ${stock.score}/100, trend ${stock.trend}, RSI ${Math.round(stock.rsi)}, in the ${stock.zone} zone.\n${dataLimit()}`,
     );
   }
   const stats = sectorStats(ctx.stocks);
   const sector = stats.find((s) => s.sector === stock.sector);
   const sectorPart = sector
-    ? ` Its sector, ${stock.sector}, averages ${pct(sector.avgChange, 1)} today (${sector.up} of ${sector.total} stocks up) — ${sector.avgChange < 0 ? "so the sector is down with it, not just this stock" : "so this stock is falling while its sector holds up"}.`
+    ? ` Its sector, ${stock.sector}, averages ${pct(sector.avgChange, 1)} in the Nov 25 sample (${sector.up} of ${sector.total} stocks up) — ${sector.avgChange < 0 ? "so the sector is down with it, not just this stock" : "so this stock is falling while its sector holds up"}.`
     : "";
   const events = ctx.calendar.filter(
     (e) => e.title.toUpperCase().includes(stock.symbol) || e.detail.toUpperCase().includes(stock.symbol),
@@ -218,17 +220,17 @@ function whyDownAnswer(stock: Stock, ctx: GenieContext): string {
       : "";
   const sig = ctx.signals.find((s) => s.symbol === stock.symbol);
   const sigPart = sig
-    ? ` It is still one of today's signals (entry ${usd2(sig.entry)}, stop ${usd2(sig.stop)}, target ${usd2(sig.target)}) — a down day can be the pullback into the demand zone the setup wants, but the stop below the zone is what cancels the idea.`
-    : ` It is not one of today's signals. Trend ${stock.trend}, RSI ${Math.round(stock.rsi)}, price in the ${stock.zone} zone (demand ${usd2(stock.demandLow)}–${usd2(stock.demandHigh)}).`;
+    ? ` It is still one of the Nov 25 sample signals (stale snapshot, not advice) (entry ${usd2(sig.entry)}, stop ${usd2(sig.stop)}, target ${usd2(sig.target)}) — a down day can be the pullback into the demand zone the setup wants, but the stop below the zone is what cancels the idea.`
+    : ` It is not one of the Nov 25 sample signals. Trend ${stock.trend}, RSI ${Math.round(stock.rsi)}, price in the ${stock.zone} zone (demand ${usd2(stock.demandLow)}–${usd2(stock.demandHigh)}).`;
   return withDisclaimer(
-    `${stock.symbol} is down ${pct(chg, 2)} today (${usd2(stock.prevClose)} → ${usd2(stock.price)}).${sectorPart}${eventPart}${antPart}${sigPart}\n` +
-      `InvestEasy has no news feed, so I can't give you the news reason for the move — nothing in the app's own data explains it beyond the figures above. If the drop has no calendar item or sector move behind it, the honest answer is that this app doesn't know why.\n${DATA_LIMIT}`,
+    `${stock.symbol} is down ${pct(chg, 2)} in the Nov 25 sample (${usd2(stock.prevClose)} → ${usd2(stock.price)}).${sectorPart}${eventPart}${antPart}${sigPart}\n` +
+      `InvestEasy has no news feed, so I can't give you the news reason for the move — nothing in the app's own data explains it beyond the figures above. If the drop has no calendar item or sector move behind it, the honest answer is that this app doesn't know why.\n${dataLimit()}`,
   );
 }
 
 function todayAnswer(ctx: GenieContext): string {
   if (ctx.loading || !ctx.stocks.length) {
-    return "The market data is still loading — give it a few seconds, then ask me again and I'll read out today's picture.";
+    return "The market data is still loading — give it a few seconds, then ask me again and I'll read out the Nov 25 sample picture.";
   }
   const stats = sectorStats(ctx.stocks);
   const top = ctx.signals.slice(0, 3);
@@ -236,23 +238,23 @@ function todayAnswer(ctx: GenieContext): string {
   const laggards = stats.slice(-2).reverse().map((s) => `${s.sector} ${pct(s.avgChange, 1)}`).join(", ") || "—";
   const avgScore = Math.round(ctx.stocks.reduce((a, s) => a + s.score, 0) / ctx.stocks.length);
   const body =
-    `Here's today's picture (data as of ${ctx.dataAsOf}). Market: ${ctx.regimeLabel}. ${ctx.uptrendPct}% of the 500 stocks are in an uptrend; average score ${avgScore}/100. ` +
+    `Here's the sample picture (stale snapshot as of ${ctx.dataAsOf} — not today, not advice). Market: ${ctx.regimeLabel}. ${ctx.uptrendPct}% of the 500 stocks are in an uptrend; average score ${avgScore}/100. ` +
     (top.length
-      ? `Top signals: ${top.map((s) => `${s.symbol} ${s.score}`).join(", ")}. `
-      : `No signal cleared the R:R ${ctx.minRR} bar today. `) +
+      ? `Highest-scored sample setups (stale, never advice): ${top.map((s) => `${s.symbol} ${s.score}`).join(", ")}. `
+      : `No sample setup cleared the R:R ${ctx.minRR} bar in the Nov 25 snapshot. `) +
     `Strongest sectors: ${leaders}. Weakest: ${laggards}. ` +
-    `Watch: ANT's first lock-up unlock is Dec 15, 2026 (303M shares) — the app treats it as supply risk into the date.\n${DATA_LIMIT}`;
+    `Watch: ANT's first lock-up unlock is Dec 15, 2026 (303M shares) — the app treats it as supply risk into the date.\n${dataLimit()}`;
   return withDisclaimer(body);
 }
 
 function suggestAnswer(ctx: GenieContext): string {
   if (ctx.loading || !ctx.stocks.length) {
-    return "The data is still loading — ask me again in a few seconds and I'll read out the top signals.";
+    return "The sample data is still loading — ask me again in a few seconds and I'll read out the highest-scored stale sample setups (never advice).";
   }
   const top = ctx.signals.slice(0, 3);
   if (!top.length) {
     return withDisclaimer(
-      `No signal cleared the R:R ${ctx.minRR} bar today — the screen found nothing that passes every check. That is an honest empty state, not a missing page. Try the Top 500 Ranking to see the highest-scored stocks anyway, or re-run the screen after the next refresh.`,
+      `No sample setup cleared the R:R ${ctx.minRR} bar in the Nov 25 snapshot — the screen found nothing that passes every check. That is an honest empty state, not a missing page. Try the Top 500 Sample Ranking to see the highest-scored stocks in the stale sample anyway.`,
     );
   }
   const lines = top.map(
@@ -263,7 +265,7 @@ function suggestAnswer(ctx: GenieContext): string {
     ? `Your watchlist right now: ${ctx.watchlist.join(", ")}.`
     : "Your watchlist is empty — tap Watch on any stock row to follow it.";
   return withDisclaimer(
-    [`The screen's top signals today are:`, ...lines, watchNote, DATA_LIMIT].join("\n"),
+    [`The screen's highest-scored sample setups in the Nov 25 snapshot (stale, not advice) are:`, ...lines, watchNote, dataLimit()].join("\n"),
   );
 }
 
@@ -273,11 +275,11 @@ function paperAnswer(ctx: GenieContext): string {
     const price = stock?.price ?? 0;
     const value = p.shares * price;
     const pnl = p.shares * (price - p.avgCost);
-    return `${p.symbol} — ${p.shares.toFixed(4)} shares in ${p.account}, avg cost ${usd2(p.avgCost)}, now ${usd2(price)}, value ${usd2(value)}, P&L ${pnl >= 0 ? "+" : ""}${usd2(pnl)}.`;
+    return `${p.symbol} — ${p.shares.toFixed(4)} shares in ${p.account}, avg cost ${usd2(p.avgCost)}, stale sample price ${usd2(price)}, sample-priced value ${usd2(value)}, P&L ${pnl >= 0 ? "+" : ""}${usd2(pnl)}.`;
   });
   const body =
     `Paper trading uses a virtual $100,000 — no real money, no broker, no live orders. ` +
-    `Your paper account now: cash ${usd2(ctx.paperCash)}, ${ctx.paperPositions.length} open paper position${ctx.paperPositions.length === 1 ? "" : "s"}, total account value ${usd2(ctx.accountValue)}. ` +
+    `Your paper account at stale sample prices: cash ${usd2(ctx.paperCash)}, ${ctx.paperPositions.length} open paper position${ctx.paperPositions.length === 1 ? "" : "s"}, total account value ${usd2(ctx.accountValue)}. ` +
     (posLines.length ? `\n${posLines.join("\n")}` : `\nNo open paper positions yet — open Paper Trading, pick a stock, choose an amount and buy.`) +
     (ctx.gtts.length
       ? `\nStanding GTT triggers: ${ctx.gtts.map((g) => `${g.symbol} fires at ${usd2(g.trigger)}, then target ${usd2(g.target)} / stop ${usd2(g.stop)} (${g.status})`).join("; ")}.`
@@ -320,7 +322,7 @@ const INTENTS: Intent[] = [
     id: "greeting",
     keywords: ["hello", "hi", "hey", "good morning", "good afternoon", "good evening"],
     answer: fixed(
-      "Hello! I'm Genie, your helper for InvestEasy. Ask me how to use any part of the app — Top 20 signals, Top 500 ranking, supply & demand, Power-Chain, backtesting, paper trading, GTT triggers, robo mode — or ask what to look at today. What would you like to know?",
+      "Hello! I'm Genie, your helper for InvestEasy. Ask me how to use any part of the app — Top 20 sample screen, Top 500 sample ranking, supply & demand (sample), Power-Chain (sample), backtesting, paper trading, GTT triggers, robo illustration (not advice) — or ask about the Nov 25 sample picture. What would you like to know?",
     ),
   },
   {
@@ -338,7 +340,7 @@ const INTENTS: Intent[] = [
     keywords: ["signal", "signals", "top 20", "buy signal", "buy signals", "setup", "setups"],
     answer: (ctx) =>
       withDisclaimer(
-        `Today's Buy Signals lists the setups the screen found today — ${ctx.signals.length} right now. Each signal shows its entry price, stop-loss, target and risk-to-reward — the app only shows setups with R:R of ${ctx.minRR} or more (the default minimum; change it in the supply & demand settings). It also shows why it flagged the stock and any caution flags, like an overbought RSI or a downtrend. A signal is a screening result, not a buy order — the app never places a live order. ${ctx.signals.filter((s) => s.linkage === "confirmed").length} are Power-Chain confirmed, ${ctx.signals.filter((s) => s.linkage === "armed").length} armed, the rest standalone.`,
+        `Sample Signals lists the setups the screen found in the bundled Nov 25, 2026 snapshot — ${ctx.signals.length} in that stale sample, not today and not advice. Each signal shows its sample entry price, stop-loss, target and risk-to-reward — the app only shows setups with R:R of ${ctx.minRR} or more (the default minimum; change it in the supply & demand settings). It also shows why it flagged the stock and any caution flags, like an overbought RSI or a downtrend. A signal is a screening result, not a buy order or recommendation — the app never places a live order. ${ctx.signals.filter((s) => s.linkage === "confirmed").length} are Power-Chain confirmed, ${ctx.signals.filter((s) => s.linkage === "armed").length} armed, the rest standalone.`,
       ),
   },
   {
@@ -346,7 +348,7 @@ const INTENTS: Intent[] = [
     keywords: ["demand", "supply", "zone", "zones"],
     answer: (ctx) =>
       withDisclaimer(
-        "Supply and demand zones are price ranges where buyers or sellers were strong before. A demand zone is a range near recent lows where buyers stepped in — the app looks for entries there. A supply zone is a range near recent highs where sellers stepped in — price often struggles there. On each stock you will see its demand zone, supply zone, and which zone the price is in now: demand, mid, or supply. Buying in a demand zone with a stop below it is the app's core setup, and every signal needs a break of structure (BOS) to confirm the zone is valid. The default minimum risk:reward is 2.5 and the default max risk is 1% of the account per trade.",
+        "Supply and demand zones are price ranges where buyers or sellers were strong before. A demand zone is a range near recent lows where buyers stepped in — the app looks for entries there. A supply zone is a range near recent highs where sellers stepped in — price often struggles there. On each stock you will see its demand zone, supply zone, and which zone the sample price sits in: demand, mid, or supply. A paper setup in a demand zone with a stop below it is the app's core sample setup — never advice, and every signal needs a break of structure (BOS) to confirm the zone is valid. The default minimum risk:reward is 2.5 and the default max risk is 1% of the account per trade.",
       ),
   },
   {
@@ -354,7 +356,7 @@ const INTENTS: Intent[] = [
     keywords: ["compare", "comparison", "versus", "side by side"],
     answer: (ctx) =>
       withDisclaimer(
-        "InvestEasy does not have a Compare view — there is no side-by-side table like some other apps have, so I won't pretend there is. To weigh names against each other, use the Top 500 Ranking: it lists the whole 500-stock universe by composite score, searchable and sortable by any column (score, price, RSI, trend). The composite score is momentum 30% + value 20% + quality 20% + supply/demand setup 30%. Tap Watch on the rows you are weighing, and your watchlist keeps them together on the Top 20 page. Ask me about a stock by name or symbol and I'll read out its full score breakdown so you can compare the numbers directly.",
+        "InvestEasy does not have a Compare view — there is no side-by-side table like some other apps have, so I won't pretend there is. To weigh names against each other, use the Top 500 Sample Ranking: it lists the whole frozen 500-stock sample universe by composite score, searchable and sortable by any column (score, price, RSI, trend). The composite score is momentum 30% + value 20% + quality 20% + supply/demand setup 30%. Tap Watch on the rows you are weighing, and your watchlist keeps them together on the Top 20 Sample Screen page. Ask me about a stock by name or symbol and I'll read out its full score breakdown so you can compare the numbers directly.",
       ),
   },
   {
@@ -373,7 +375,7 @@ const INTENTS: Intent[] = [
       const top = stats.slice(0, 2).map((s) => `${s.sector} ${pct(s.avgChange, 1)}`).join(", ");
       const bottom = stats.slice(-2).reverse().map((s) => `${s.sector} ${pct(s.avgChange, 1)}`).join(", ");
       return withDisclaimer(
-        `The app groups its 500 stocks into 12 groups — 11 US sectors plus Canada (TSX names). Right now the strongest are ${top}; the weakest are ${bottom}. Sectors help you see whether a move is one stock's story or the whole sector moving. The Linkage & Power-Chain page shows how the AI leaders link to the energy followers.`,
+        `The app groups its 500 stocks into 12 groups — 11 US sectors plus Canada (TSX names). In the Nov 25 sample the strongest are ${top}; the weakest are ${bottom}. Sectors help you see whether a move is one stock's story or the whole sector moving. The Linkage & Power-Chain page shows how the AI leaders link to the energy followers.`,
       );
     },
   },
@@ -398,7 +400,7 @@ const INTENTS: Intent[] = [
         const price = ctx.stocks.find((s) => s.symbol === h.symbol)?.price ?? 0;
         const value = h.shares * price;
         const pnl = h.shares * (price - h.avgCost);
-        return `${h.symbol} — ${h.shares} shares in ${h.account}, avg cost ${usd2(h.avgCost)}, now ${usd2(price)}, value ${usd2(value)}, P&L ${pnl >= 0 ? "+" : ""}${usd2(pnl)}.`;
+        return `${h.symbol} — ${h.shares} shares in ${h.account}, avg cost ${usd2(h.avgCost)}, stale sample price ${usd2(price)}, sample-priced value ${usd2(value)}, P&L ${pnl >= 0 ? "+" : ""}${usd2(pnl)}.`;
       });
       return withDisclaimer(
         `The Portfolio page shows the demo holdings plus any paper positions you open. Demo holdings:\n${rows.join("\n")}\n` +
@@ -429,7 +431,7 @@ const INTENTS: Intent[] = [
     answer: (ctx) => {
       const lines = ctx.robo.map((s) => `${s.sleeve}: ${s.basePct}% → ${s.tiltPct}%. ${s.reason}`);
       return withDisclaimer(
-        `InvestEasy Robo tilts a fixed allocation on the live signals — it never buys anything itself, it just shows the tilt. The sleeves always sum to 100% (cash is the residual):\n${lines.join("\n")}\nRegime right now: ${ctx.regimeLabel}.`,
+        `The Robo Illustration shows a hypothetical allocation derived from the stale Nov 25 sample signals (${staleSampleBadge()}) — not a recommendation, never advice, and it never buys or sells anything itself; it just shows the illustration. The sleeves always sum to 100% (cash is the residual):\n${lines.join("\n")}\nSample regime: ${ctx.regimeLabel}.`,
       );
     },
   },
@@ -441,7 +443,7 @@ const INTENTS: Intent[] = [
         (c) => `${c.leader} → ${c.followers.join(", ")}: ${c.status}. ${c.reason}`,
       );
       return withDisclaimer(
-        `Power-Chain links an AI leader to energy followers: when the leader confirms a buy, the followers are armed — and only fire if they confirm too. If the leader fails, the chain cancels and says why. Right now:\n${lines.join("\n")}\nYou can simulate a leader confirming or failing on the Linkage page — the simulation rewrites the chain's badge until you reset it, and it never places a live order.`,
+        `Power-Chain links an AI leader to energy followers: when the leader confirms in the sample, the followers are armed (paper-only) — and only fire if they confirm too. If the leader fails, the chain cancels and says why. In the stale sample (${staleSampleBadge()}):\n${lines.join("\n")}\nYou can simulate a leader confirming or failing on the Linkage page — the simulation rewrites the chain's badge until you reset it, and it never places a live order.`,
       );
     },
   },
@@ -453,8 +455,8 @@ const INTENTS: Intent[] = [
         .sort((a, b) => Date.parse(a.date) - Date.parse(b.date))
         .slice(0, 4);
       return withDisclaimer(
-        `Upcoming items on the app's calendar:\n${upcoming.map((e) => `${e.date} — ${e.title} (${e.impact} impact). ${e.detail}`).join("\n")}\n` +
-          `The big one is the ANT lock-up unlock on Dec 15, 2026 (303M shares), with further tranches Jan 5 and Jan 19, 2027 — the calendar sizes each unlock as a share count, and the ranking treats ANT as high-supply-risk into the date.`,
+        `Bundled sample calendar items (sample frozen ${staleSampleBadge()}; dates as listed):\n${upcoming.map((e) => `${e.date} — ${e.title} (${e.impact} impact). ${e.detail}`).join("\n")}\n` +
+          `The big one is the ANT lock-up unlock on Dec 15, 2026 (303M shares), with further tranches Jan 5 and Jan 19, 2027 — the calendar sizes each unlock as a share count, and the sample ranking treated ANT as high-supply-risk into that date.`,
       );
     },
   },
@@ -463,7 +465,7 @@ const INTENTS: Intent[] = [
     keywords: ["rule builder", "rule", "screen builder", "custom screen", "screen", "screening", "top 500", "ranking", "rank"],
     answer: (ctx) =>
       withDisclaimer(
-        `Screening here has two tools. The Top 500 Ranking lists the whole universe by composite score — searchable, sortable by any column, 50 rows per page. The Rule Builder (Paper Trading page, "New rule" button) builds your own screen without code: pick a WHEN, an AND and a THEN — your current example is "${ctx.ruleExample}". ` +
+        `Screening here has two tools. The Top 500 Sample Ranking lists the whole frozen sample universe by composite score — searchable, sortable by any column, 50 rows per page. The Rule Builder (Paper Trading page, "New rule" button) builds your own screen without code: pick a WHEN, an AND and a THEN — your current example is "${ctx.ruleExample}". ` +
           `The composite score itself is momentum 30% + value 20% + quality 20% + supply/demand setup 30%, and a signal needs score 45 or higher, a demand zone, no downtrend, and R:R of ${ctx.minRR} or more. Ask me about a stock and I'll read its score breakdown.`,
       ),
   },
@@ -472,7 +474,7 @@ const INTENTS: Intent[] = [
     keywords: ["watchlist", "watch list", "follow", "track a stock"],
     answer: (ctx) =>
       withDisclaimer(
-        `Your watchlist right now: ${ctx.watchlist.length ? ctx.watchlist.join(", ") : "empty"}. Tap Watch on any stock row (Top 20, Top 500 or Signals) to add it, or Unwatch to remove it. Watched stocks get a ☆ badge on the Top 20 page so you can spot them. The watchlist is saved in this browser only.`,
+        `Your watchlist right now: ${ctx.watchlist.length ? ctx.watchlist.join(", ") : "empty"}. Tap Watch on any stock row (Top 20 Sample Screen, Top 500 Sample Ranking or Sample Signals) to add it, or Unwatch to remove it. Watched stocks get a ☆ badge on the Top 20 Sample Screen page so you can spot them. The watchlist is saved in this browser only.`,
       ),
   },
   {
@@ -507,7 +509,7 @@ const INTENTS: Intent[] = [
     keywords: ["not do", "limit", "limitation", "disclaimer", "advice", "real order", "live order", "broker", "does it buy", "is this advice"],
     answer: () =>
       withDisclaimer(
-        `What InvestEasy does NOT do: it is not a broker, it never places a live order, and it never gives investment advice. Everything is signals and paper trading only, with virtual money. The figures are a bundled sample as of Nov 25, 2026 — not live quotes — and daily history covers only about 62 bars (roughly 3 months); the 2-year validation runs on monthly bars. There is no news feed and no Compare view in this app. ${DATA_LIMIT}`,
+        `What InvestEasy does NOT do: it is not a broker, it never places a live order, and it never gives investment advice. Everything is signals and paper trading only, with virtual money. The figures are a stale bundled sample (${staleSampleBadge()}) — frozen, not live quotes; recomputing never fetches fresh data — and daily history covers only about 62 bars (roughly 3 months); the 2-year validation runs on monthly bars. There is no news feed and no Compare view in this app. ${dataLimit()}`,
       ),
   },
   {
@@ -515,31 +517,31 @@ const INTENTS: Intent[] = [
     keywords: ["news", "headline", "headlines", "why is it down", "why down", "why did it fall", "why did it drop", "why is it falling", "crashed", "plunge"],
     answer: () =>
       withDisclaimer(
-        "InvestEasy has no news feed, so I can't give you the news behind a move — and I won't invent a reason. Ask me 'why is NVDA down today' (or any symbol) and I'll read out what the app's own data does show: the day change, how its sector moved, any calendar item touching it, and whether it's still a signal. If none of that explains the move, I'll say so plainly.",
+        "InvestEasy has no news feed, so I can't give you the news behind a move — and I won't invent a reason. Ask me 'why is NVDA down' (or any symbol) and I'll read out what the app's Nov 25 sample data does show: the sample day change, how its sector moved, any calendar item touching it, and whether it's still a signal. If none of that explains the move, I'll say so plainly.",
       ),
   },
   {
     id: "help",
     keywords: ["help", "how do i use", "how to use", "what can you", "guide"],
     answer: fixed(
-      "I can help with how to use InvestEasy — Top 20 signals, Top 500 ranking, supply & demand zones, Power-Chain, backtesting, paper trading, GTT triggers, TFSA/RRSP accounts, and robo mode. Or ask about a stock by its name or symbol (for example, NVDA).",
+      "I can help with how to use InvestEasy — Top 20 sample screen, Top 500 sample ranking, supply & demand sample zones, Power-Chain sample chains, backtesting, paper trading, GTT triggers, TFSA/RRSP accounts, and the robo illustration (not advice). Or ask about a stock by its name or symbol (for example, NVDA).",
     ),
   },
 ];
 
 const FALLBACK =
-  "I can help with how to use InvestEasy — Top 20 signals, Top 500 ranking, supply & demand zones, Power-Chain, backtesting, paper trading, GTT triggers, TFSA/RRSP accounts, and robo mode. Or ask about a stock by its name or symbol (for example, NVDA).";
+  "I can help with how to use InvestEasy — Top 20 sample screen, Top 500 sample ranking, supply & demand sample zones, Power-Chain sample chains, backtesting, paper trading, GTT triggers, TFSA/RRSP accounts, and the robo illustration (not advice). Or ask about a stock by its name or symbol (for example, NVDA).";
 
 /* ---------------- Gemini Live grounding (Talk mode, live voice) ---------------- */
 
 /** Compact live snapshot for the Gemini Live session: regime, top 5
- * signals with entry/stop/target, best and worst sectors, robo tilt,
- * paper balance, next calendar items. Seeded into the session system
+ * sample setups with entry/stop/target, best and worst sample sectors, robo illustration,
+ * paper balance, bundled sample calendar items. Seeded into the session system
  * instruction at connect and re-pushed when app data refreshes
  * mid-conversation. Never invents numbers: when data is missing it says so. */
 export function buildLiveSnapshot(ctx: GenieContext): string {
   const lines: string[] = [];
-  lines.push(`Data as of: ${ctx.dataAsOf} (bundled sample — not live quotes)`);
+  lines.push(`Data as of: ${ctx.dataAsOf} (${staleSampleBadge()} — frozen figures, not live quotes, never advice; recompute never fetches fresh data)`);
   if (ctx.loading || !ctx.stocks.length) {
     lines.push("Market data has not loaded yet.");
     return lines.join("\n");
@@ -549,7 +551,7 @@ export function buildLiveSnapshot(ctx: GenieContext): string {
   const top = ctx.signals.slice(0, 5);
   if (top.length) {
     lines.push(
-      `Top signals: ` +
+      `Highest-scored sample setups (stale, never advice): ` +
         top.map((s) => `${s.symbol} (score ${s.score}, entry ${usd2(s.entry)}, stop ${usd2(s.stop)}, target ${usd2(s.target)})`).join("; "),
     );
   }
@@ -559,13 +561,13 @@ export function buildLiveSnapshot(ctx: GenieContext): string {
       `Weakest sectors: ${stats.slice(-2).reverse().map((s) => `${s.sector} ${pct(s.avgChange, 1)}`).join(", ")}.`,
   );
   lines.push(
-    `Robo tilt: ${ctx.robo.map((s) => `${s.sleeve} ${s.tiltPct}%`).join(", ")}.`,
+    `Robo illustration (hypothetical sample allocation, not a recommendation): ${ctx.robo.map((s) => `${s.sleeve} illustrated ${s.tiltPct}% vs base ${s.basePct}%`).join(", ")}.`,
   );
   lines.push(
     `Paper account: cash ${usd2(ctx.paperCash)}, ${ctx.paperPositions.length} open paper positions, total value ${usd2(ctx.accountValue)}.`,
   );
   const next = [...ctx.calendar].sort((a, b) => Date.parse(a.date) - Date.parse(b.date)).slice(0, 2);
-  lines.push(`Next calendar items: ${next.map((e) => `${e.date} — ${e.title}`).join("; ")}.`);
+  lines.push(`Bundled sample calendar items (dates as listed): ${next.map((e) => `${e.date} — ${e.title}`).join("; ")}.`);
   lines.push("The app has no news feed and no Compare view. Daily history covers only ~62 bars (~3 months); 2-year validation is on monthly bars.");
   return lines.join("\n");
 }
@@ -577,10 +579,10 @@ export function buildLiveSnapshot(ctx: GenieContext): string {
 export function buildLiveSystemInstruction(snapshot: string): string {
   return [
     "You are Genie, the voice helper inside the InvestEasy app (US + Canadian stocks, dollars, TFSA/RRSP accounts). Reply in English only. Keep spoken replies short — one or two sentences where possible, plain numbers, no markdown, no lists unless asked.",
-    "Use ONLY the numbers in the live snapshot below, and numbers returned by the getMarketSnapshot tool. Never invent a price, score, entry, stop, target or percentage. If a number is missing or the data has not loaded, say so plainly instead of guessing. The data is a bundled sample as of Nov 25, 2026, not live quotes — say that if asked about freshness.",
+    "Use ONLY the numbers in the snapshot below, and numbers returned by the getMarketSnapshot tool. Never invent a price, score, entry, stop, target or percentage. If a number is missing or the data has not loaded, say so plainly instead of guessing. The data is a stale bundled sample as of Nov 25, 2026 (state its computed age from the snapshot), frozen and not live quotes — say that if asked about freshness, and never imply recomputing fetches fresh data.",
     "These are screening signals, never investment advice and never a recommendation to buy or sell. Say that once in your first reply of the session, briefly. The app never places a live order — everything is paper trading with virtual money.",
-    "If the user asks how to use a feature (Top 20 signals, Top 500 ranking, supply & demand, Power-Chain, backtesting, paper trading, GTT triggers, TFSA/RRSP, robo mode), explain the steps briefly. If asked why a stock is down, use only the day change, sector move and calendar items — the app has no news feed, so never invent a news reason.",
-    `Live snapshot (data as stated inside it):\n${snapshot}`,
+    "If the user asks how to use a feature (Top 20 sample screen, Top 500 sample ranking, supply & demand sample zones, Power-Chain sample chains, backtesting, paper trading, GTT triggers, TFSA/RRSP, robo illustration — not advice), explain the steps briefly. If asked why a stock is down, use only the day change, sector move and calendar items — the app has no news feed, so never invent a news reason.",
+    `Snapshot (data as stated inside it):\n${snapshot}`,
   ].join("\n\n");
 }
 
@@ -595,6 +597,12 @@ export function executeMarketSnapshot(
   const want = (section: string) => !include || include.includes(section);
   const out: Record<string, unknown> = {
     asOf: ctx.dataAsOf || null,
+    staleSample: staleSampleBadge(),
+    sampleAgeDays: sampleAgeDays(),
+    sampleAge: sampleAgeLabel(),
+    frozenNotLive: true,
+    neverAdvice: true,
+    recomputeFetchesFreshData: false,
     loading: ctx.loading,
     hasData: ctx.stocks.length > 0,
   };
@@ -626,7 +634,7 @@ export function executeMarketSnapshot(
     });
   }
   if (want("signals")) {
-    out.topSignals = ctx.signals.slice(0, 5).map((s) => ({
+    out.highestScoredSampleSetups = ctx.signals.slice(0, 5).map((s) => ({
       symbol: s.symbol,
       score: s.score,
       entry: s.entry,

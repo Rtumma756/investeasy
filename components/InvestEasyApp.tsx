@@ -10,6 +10,8 @@ import {
   lossLimitCheck, powerChains, roboAllocation, timeMachine, todaysSignals, walkForward,
 } from "../lib/engine";
 import Genie from "./Genie";
+import StaleBadge from "./StaleBadge";
+import { RECOMPUTE_SAMPLE_NOTE, staleSampleBanner } from "../lib/sample-age";
 import type { GenieContext } from "../lib/genie";
 import type { GttOrder, JournalEntry, Mode, Position, PowerChain, Stock } from "../lib/types";
 
@@ -125,7 +127,7 @@ function CarouselNav({ label, count, c }: { label: string; count: number; c: Ret
       <button className="btn btn-outline-primary" onClick={c.prev} disabled={c.idx === 0} aria-label={`Previous ${label}`}>
         ← Previous
       </button>
-      <div className="d-flex gap-1 align-items-center" role="tablist" aria-label={`Choose ${label}`}>
+      <div className="d-flex flex-wrap justify-content-center gap-1 align-items-center" style={{ maxWidth: "100%" }} role="tablist" aria-label={`Choose ${label}`}>
         {Array.from({ length: count }, (_, i) => (
           <button key={i} className="carousel-dot" onClick={() => c.go(i)} aria-label={`${label} ${i + 1} of ${count}`} aria-current={i === c.idx ? "true" : undefined}>
             <span className={`dot ${i === c.idx ? "active" : ""}`} />
@@ -536,17 +538,17 @@ type View =
 
 const NAV: Array<{ id: View; label: string }> = [
   { id: "home", label: "Home" },
-  { id: "top20", label: "Top 20 Buy" },
-  { id: "top500", label: "Top 500 Ranking" },
-  { id: "signals", label: "Today's Buy Signals" },
-  { id: "supply", label: "Supply & Demand" },
-  { id: "chain", label: "Linkage & Power-Chain" },
-  { id: "backtest", label: "Backtest & Time Machine" },
+  { id: "top20", label: "Top 20 Sample Screen" },
+  { id: "top500", label: "Top 500 Sample Ranking" },
+  { id: "signals", label: "Sample Signals (Nov 25)" },
+  { id: "supply", label: "Supply & Demand (Sample)" },
+  { id: "chain", label: "Linkage & Power-Chain (Sample)" },
+  { id: "backtest", label: "Backtest & Time Machine (Sample)" },
   { id: "paper", label: "Paper Trading" },
   { id: "portfolio", label: "Portfolio" },
-  { id: "calendar", label: "Calendar" },
+  { id: "calendar", label: "Sample Calendar" },
   { id: "journal", label: "Journal" },
-  { id: "robo", label: "InvestEasy Robo" },
+  { id: "robo", label: "Robo Illustration (Not Advice)" },
   { id: "learn", label: "Learn & Brokers" },
 ];
 
@@ -618,7 +620,7 @@ export default function InvestEasyApp() {
   const [replaySymbol, setReplaySymbol] = useState("NVDA");
   const [chainSim, setChainSim] = useState<Record<string, string>>({});
   // Simulated chain state: the simulation rewrites the chain's badge + steps,
-  // not just the note. Resetting clears it back to the live chain.
+  // not just the note. Resetting clears it back to the sample chain.
   const [chainSimState, setChainSimState] = useState<Record<string, { status: PowerChain["status"]; steps: PowerChain["steps"] }>>({});
   const [recomputedAt, setRecomputedAt] = useState<string>("");
   // Search / filter state
@@ -786,7 +788,7 @@ export default function InvestEasyApp() {
     const matchesZone = topZone === "all" || s.zone === topZone;
     return matchesQ && matchesZone;
   });
-  // Full Top 500 ranking: the same ranked universe, searchable + paginated (50/page).
+  // Full Top 500 sample ranking: the same ranked universe, searchable + paginated (50/page).
   const filteredTop500 = stocks.filter((s) => {
     const q = top500Search.trim().toLowerCase();
     return !q || s.symbol.toLowerCase().includes(q) || s.name.toLowerCase().includes(q) || s.sector.toLowerCase().includes(q);
@@ -805,12 +807,12 @@ export default function InvestEasyApp() {
   const top500PageRows = top500Sort.sorted.slice(top500PageSafe * TOP500_PAGE_SIZE, top500PageSafe * TOP500_PAGE_SIZE + TOP500_PAGE_SIZE);
   // Chains as displayed: a running simulation overrides badge + steps until reset.
   // The intro line (reason) is overridden too, so a simulated chain never still
-  // describes its live state; reset deletes the sim entry and the live reason returns.
+  // describes its sample state; reset deletes the sim entry and the sample reason returns.
   const displayChains = chains.map((c) => {
     const sim = chainSimState[c.id];
     return sim ? { ...c, status: sim.status, steps: sim.steps, reason: sim.status === "confirmed"
-      ? `Simulated: ${c.leader} confirmed in the simulation — followers fired on their own confirmation (paper). Live chain state is unchanged; reset to return to it.`
-      : `Simulated: ${c.leader} failed in the simulation — the chain cancelled before any follower fired (paper). Live chain state is unchanged; reset to return to it.` } : c;
+      ? `Simulated: ${c.leader} confirmed in the simulation — followers fired on their own confirmation (paper). Sample chain state is unchanged; reset to return to it.`
+      : `Simulated: ${c.leader} failed in the simulation — the chain cancelled before any follower fired (paper). Sample chain state is unchanged; reset to return to it.` } : c;
   });
   const topSort = useSortable(filteredTop, "score", -1, {
     rank: (s) => top20.indexOf(s) + 1,
@@ -895,7 +897,7 @@ export default function InvestEasyApp() {
     impact: (e) => e.impact,
   });
 
-  // Genie context: the app's own live state, passed to the Genie panel.
+  // Genie context: the app's own sample/paper state, passed to the Genie panel.
   // Genie answers from this — never from invented numbers.
   const genieCtx: GenieContext = useMemo(() => ({
     stocks,
@@ -938,7 +940,7 @@ export default function InvestEasyApp() {
     <div className="app-shell">
       <aside className="app-sidebar no-print" aria-label="Main navigation">
         <div className="sidebar-brand">InvestEasy</div>
-        <p className="sidebar-tag small text-muted">US + Canada · Top 500 · Paper-only</p>
+        <p className="sidebar-tag small text-muted">Beta · US + Canada · Top 500 sample · Paper-only</p>
         <nav className="d-flex flex-column gap-1">
           {NAV.map((n) => (
             <button key={n.id} className={`sidebar-link ${view === n.id ? "active" : ""}`} onClick={() => setView(n.id)} aria-current={view === n.id ? "page" : undefined}>
@@ -948,7 +950,7 @@ export default function InvestEasyApp() {
         </nav>
         <div className="sidebar-foot small text-muted">
           <p className="mb-1">Paper account: <strong>${accountValue.toLocaleString("en-CA", { maximumFractionDigits: 0 })}</strong></p>
-          <p className="mb-0">Facilitator tool, not advice.</p>
+          <p className="mb-0">Facilitator tool, never advice. <span suppressHydrationWarning>{staleSampleBanner()}</span>.</p>
         </div>
       </aside>
 
@@ -956,10 +958,11 @@ export default function InvestEasyApp() {
         <header className="app-topbar no-print sticky-top">
           <div className="d-flex align-items-center gap-2 flex-wrap">
             <strong className="d-lg-none me-1">InvestEasy</strong>
-            <span className="badge bg-success d-none d-md-inline">Paper-only</span>
+            <span className="badge bg-warning text-dark">Beta</span>
+            <span className="badge bg-success">Paper-only</span>
             <span className="badge bg-primary d-none d-md-inline">US + Canada</span>
-            <span className="text-muted small d-none d-md-inline">{`Data as of ${DATA_AS_OF}`}</span>
-            <div className="ms-auto d-flex align-items-center gap-2">
+            <span className="text-muted small topbar-stale" suppressHydrationWarning>{staleSampleBanner()} · never advice</span>
+            <div className="ms-auto d-flex align-items-center gap-2 flex-wrap topbar-controls">
               <button className="btn btn-sm btn-outline-secondary" onClick={cycleTheme} aria-label="Cycle colour theme" title="Cycle theme: Auto → Light → Dark">
                 Theme: {themeLabel}
               </button>
@@ -985,31 +988,32 @@ export default function InvestEasyApp() {
               <div className="mobile-photo-band" role="img" aria-label="Investor checking stock charts on a monitor" />
               <div className="hero p-4 p-md-5 mb-3 text-center">
                 <h1 className="h2 mb-2">InvestEasy</h1>
-                <p className="lead mb-2">US &amp; Canada stocks, ranked — Top 20 Buy + supply &amp; demand. Practise on paper, never advice.</p>
-                <p className="mb-3">NYSE, Nasdaq &amp; TSX — 500 stocks. No Indian stocks here: those live in <a className="text-white fw-bold" href="https://indiainvest.vercel.app/" target="_blank" rel="noreferrer">IndiaInvest</a>. No strategy lab here either: that&apos;s <a className="text-white fw-bold" href="https://pilotfolio.vercel.app/" target="_blank" rel="noreferrer">Strategy Lab (Pilotfolio)</a>.</p>
+                <p className="lead mb-2">US &amp; Canada stocks, ranked — Top 20 sample screen + supply &amp; demand. Practise on paper, never advice.</p>
+                <p className="mb-2">Start with the Top 20 sample screen (Nov 25 snapshot — stale, paper-only, never advice).</p>
+                <p className="mb-3">NYSE, Nasdaq &amp; TSX — 500 stocks in the frozen sample. No Indian stocks here: those live in <a className="text-white fw-bold" href="https://indiainvest.vercel.app/" target="_blank" rel="noreferrer">IndiaInvest</a>. No strategy lab here either: that&apos;s <a className="text-white fw-bold" href="https://pilotfolio.vercel.app/" target="_blank" rel="noreferrer">Strategy Lab (Pilotfolio)</a>.</p>
                 <button className="btn btn-light btn-lg px-4 fw-bold" onClick={() => setView("top20")}>Get started →</button>
                 <p className="small mt-3 mb-0 opacity-75">Signals only — not advice. Paper trading only; no live orders, ever.</p>
               </div>
 
               <h2 className="h6 text-muted mt-4 mb-2">How it works — 3 steps</h2>
               <div className="row g-3 mb-3">
-                <div className="col-md-4"><div className="card card-lift h-100"><div className="card-body"><p className="h4 mb-1">1</p><h3 className="h6">See the Top 20 Buy</h3><p className="text-muted small mb-2">The best of the US + Canada Top 500, ranked by one composite score.</p><button className="btn btn-sm btn-primary" onClick={() => setView("top20")}>Top 20 Buy →</button></div></div></div>
-                <div className="col-md-4"><div className="card card-lift h-100"><div className="card-body"><p className="h4 mb-1">2</p><h3 className="h6">Check the signal</h3><p className="text-muted small mb-2">Demand zone, break of structure, entry / stop / target at R:R 2.5:1 — the rule basis is shown.</p><button className="btn btn-sm btn-primary" onClick={() => setView("signals")}>Today&apos;s signals →</button></div></div></div>
+                <div className="col-md-4"><div className="card card-lift h-100"><div className="card-body"><p className="h4 mb-1">1</p><h3 className="h6">See the Top 20 Sample Screen</h3><p className="text-muted small mb-2">The head of the US + Canada Top 500 sample, ranked by one composite score — not a buy list.</p><button className="btn btn-sm btn-primary" onClick={() => setView("top20")}>Top 20 Sample Screen →</button></div></div></div>
+                <div className="col-md-4"><div className="card card-lift h-100"><div className="card-body"><p className="h4 mb-1">2</p><h3 className="h6">Check the signal</h3><p className="text-muted small mb-2">Demand zone, break of structure, entry / stop / target at R:R 2.5:1 — the rule basis is shown.</p><button className="btn btn-sm btn-primary" onClick={() => setView("signals")}>Sample Signals (Nov 25) →</button></div></div></div>
                 <div className="col-md-4"><div className="card card-lift h-100"><div className="card-body"><p className="h4 mb-1">3</p><h3 className="h6">Practise it — paper only</h3><p className="text-muted small mb-2">Virtual $100k. No broker, no live order, ever. Judge the idea on its paper record.</p><button className="btn btn-sm btn-success" onClick={() => setView("paper")}>Paper trading →</button></div></div></div>
               </div>
 
               <h2 className="h6 text-muted mt-4 mb-2">Which app is which</h2>
               <div className="row g-3 mb-3">
-                <div className="col-md-4"><div className="card h-100 border-primary"><div className="card-body"><h3 className="h6">InvestEasy — you are here</h3><p className="text-muted small mb-0">US + Canada stocks. Signature: Top 20 Buy + supply &amp; demand zones, Power-Chain triggers, $100k paper trading, TFSA/RRSP tracking.</p></div></div></div>
+                <div className="col-md-4"><div className="card h-100 border-primary"><div className="card-body"><h3 className="h6">InvestEasy — you are here</h3><p className="text-muted small mb-0">US + Canada stocks. Signature: Top 20 sample screen + supply &amp; demand zones, Power-Chain triggers, $100k paper trading, TFSA/RRSP tracking.</p></div></div></div>
                 <div className="col-md-4"><div className="card h-100"><div className="card-body"><h3 className="h6">IndiaInvest — India only</h3><p className="text-muted small mb-2">NSE NIFTY 50/500 and BSE stocks, ranked signals, paper trading in ₹. No US or Canadian stocks.</p><a className="btn btn-sm btn-outline-secondary" href="https://indiainvest.vercel.app/" target="_blank" rel="noreferrer">Open IndiaInvest →</a></div></div></div>
                 <div className="col-md-4"><div className="card h-100"><div className="card-body"><h3 className="h6">Strategy Lab — strategies</h3><p className="text-muted small mb-2">Pilotfolio: six AI-model strategies, leaderboard, 2-year History Lab. For testing strategies, not picking single stocks.</p><a className="btn btn-sm btn-outline-secondary" href="https://pilotfolio.vercel.app/" target="_blank" rel="noreferrer">Open Strategy Lab →</a></div></div></div>
               </div>
 
               <h2 className="h6 text-muted mt-4 mb-2">At a glance</h2>
               <div className="row g-3 mb-3">
-                <div className="col-md-4"><div className="card card-lift h-100"><div className="card-body"><h2 className="h6">Market regime</h2><Gauge pct={uptrendPct} label={regime.label} sub={regime.detail} /></div></div></div>
-                <div className="col-md-4"><div className="card card-lift h-100"><div className="card-body"><h2 className="h6">Paper account</h2><p className="mb-1 fw-bold">${moneyGrouped(accountValue)} <small className="text-muted">(${(accountValue * FX_CAD_PER_USD).toLocaleString("en-CA", { maximumFractionDigits: 0 })} CAD)</small></p><p className="text-muted small mb-2">Cash ${moneyGrouped(cash)} · Virtual $100k start</p><button className="btn btn-sm btn-success" onClick={() => setView("paper")}>Open paper trading →</button></div></div></div>
-                <div className="col-md-4"><div className="card card-lift h-100"><div className="card-body"><h2 className="h6">Today&apos;s signals</h2><p className="mb-1 fw-bold">{signals.length} buy signals from the Top 500</p>
+                <div className="col-md-4"><div className="card card-lift h-100"><div className="card-body"><h2 className="h6">Market regime (sample)</h2><StaleBadge /><Gauge pct={uptrendPct} label={regime.label} sub={regime.detail} /></div></div></div>
+                <div className="col-md-4"><div className="card card-lift h-100"><div className="card-body"><h2 className="h6">Paper account (sample-priced)</h2><StaleBadge /><p className="mb-1 fw-bold">${moneyGrouped(accountValue)} <small className="text-muted">(${(accountValue * FX_CAD_PER_USD).toLocaleString("en-CA", { maximumFractionDigits: 0 })} CAD)</small></p><p className="text-muted small mb-2">Cash ${moneyGrouped(cash)} · Virtual $100k start</p><button className="btn btn-sm btn-success" onClick={() => setView("paper")}>Open paper trading →</button></div></div></div>
+                <div className="col-md-4"><div className="card card-lift h-100"><div className="card-body"><h2 className="h6">Sample signals (Nov 25)</h2><StaleBadge /><p className="mb-1 fw-bold">{signals.length} sample setups from the Top 500 — stale snapshot, not advice</p>
                   {/* Bar height 22px with the count inside any segment wide
                       enough to hold it (≥5%): the benchmark wants a visible
                       value on every bar segment, and the old 10px bar showed
@@ -1022,14 +1026,14 @@ export default function InvestEasyApp() {
                     <div className="progress-bar bg-secondary d-flex align-items-center justify-content-center" style={{ width: `${(sigLinkageCounts.none / Math.max(1, signals.length)) * 100}%`, fontSize: 11 }}>{(sigLinkageCounts.none / Math.max(1, signals.length)) >= 0.05 ? sigLinkageCounts.none : ""}</div>
                   </div>
                   <p className="text-muted small mb-2"><span className="text-success">● {sigLinkageCounts.confirmed} chain-confirmed</span> · <span className="text-warning-emphasis">● {sigLinkageCounts.armed} armed</span> · <span className="text-secondary">● {sigLinkageCounts.none} standalone</span></p>
-                  <button className="btn btn-sm btn-primary" onClick={() => setView("signals")}>See today&apos;s signals →</button></div></div></div>
+                  <button className="btn btn-sm btn-primary" onClick={() => setView("signals")}>See sample signals →</button></div></div></div>
               </div>
 
               <div className="alert alert-info small mb-0">
-                <strong>{`Data as of ${DATA_AS_OF}.`}</strong> Sample data, not live quotes.
+                <strong suppressHydrationWarning>{staleSampleBanner()}.</strong> Signals/paper only, never advice.
                 <details className="mt-1">
                   <summary>Learn more</summary>
-                  <span>Daily bars cover only ~62 trading days (~3 months, Aug 28 – Nov 25, 2026) because the free quote source serves that much. The 2-year validation runs on real monthly bars (Nov 2024 – Nov 2026) with weekly bars for walk-forward. Both ranges are stated wherever they are used. A deeper daily data source is still needed for a true 2-year daily test.</span>
+                  <span>Daily bars cover only ~62 trading days (~3 months, Aug 28 – Nov 25, 2026) because the free quote source serves that much. The 2-year validation runs on bundled monthly sample bars (Nov 2024 – Nov 2026) with weekly bars for walk-forward. Both ranges are stated wherever they are used. A deeper daily data source is still needed for a true 2-year daily test.</span>
                 </details>
               </div>
               <Disclaimer />
@@ -1038,7 +1042,8 @@ export default function InvestEasyApp() {
 
           {view === "top20" && (
             <section className="pt-3">
-              <h2 className="h4">Top 20 Buy — US &amp; Canada, ranked from the Top 500</h2>
+              <h2 className="h4">Top 20 Sample Screen — US &amp; Canada, ranked from the Top 500 sample (not a buy list, never advice)</h2>
+              <p className="mb-2"><StaleBadge /></p>
               <p className="text-muted">The head of the US + Canada ranking — NYSE, Nasdaq &amp; TSX only. Indian stocks are not in this universe; they live in <a href="https://indiainvest.vercel.app/" target="_blank" rel="noreferrer">IndiaInvest</a>. Composite score = momentum 30% + value 20% + quality 20% + supply/demand setup 30%. {mode === "personal" ? "★ marks your holdings, ☆ your watchlist." : "Shared mode: holdings and watchlist are hidden."} Click a column heading to sort; click a symbol to open its detail view.</p>
               <div className="row g-2 mb-3">
                 <div className="col-md-6"><input className="form-control" type="search" placeholder="Search symbol, name or sector…" value={topSearch} onChange={(e) => setTopSearch(e.target.value)} aria-label="Search the Top 20" /></div>
@@ -1063,7 +1068,7 @@ export default function InvestEasyApp() {
                       {topSort.sorted.map((s) => (
                         <tr key={s.symbol}>
                           <td>{top20.indexOf(s) + 1}</td>
-                          <td><button type="button" className="btn btn-link p-0 fw-bold" onClick={() => openStock(s.symbol, "top20")} aria-label={`View ${s.symbol} details`} title={`View ${s.symbol} details`}>{s.symbol}</button> <span className="text-muted small">{s.name}</span><br /><span className="badge bg-light text-dark">{s.sector} · {s.country}</span></td>
+                          <td><button type="button" className="btn btn-link p-0 fw-bold" onClick={() => openStock(s.symbol, "top20")} aria-label={`View ${s.symbol} details`} title={`View ${s.symbol} details`}>{s.symbol}</button> <span className="text-muted small">{s.name}</span><br /><span className="badge bg-light text-dark">{s.sector} · {s.country}</span><br /><StaleBadge compact /></td>
                           <td style={{ minWidth: 130 }}><strong>{s.score}</strong><ScoreBar v={s.score} /><span className="small text-muted">M{s.momentum} · V{s.value} · Q{s.quality} · S&amp;D{s.sdSetup}</span></td>
                           <td>${s.price.toFixed(2)}<br /><span className={s.price >= s.prevClose ? "text-success small text-nowrap" : "text-danger small text-nowrap"}>{s.price >= s.prevClose ? "▲" : "▼"} vs prev close</span></td>
                           <td><ZoneBadge zone={s.zone} /><br /><span className="small text-muted">D ${money(s.demandLow)}–${money(s.demandHigh)}</span></td>
@@ -1081,16 +1086,17 @@ export default function InvestEasyApp() {
                   </table>
                 </div>
               )}
-              <button className="btn btn-outline-primary mt-3" onClick={() => setView("top500")}>View the full Top 500 ranking →</button>
-              <p className="small text-muted mt-2 mb-0">The Top 20 above is the head of the ranking. The full 500-row universe — searchable and sortable — lives in Top 500 Ranking.</p>
+              <button className="btn btn-outline-primary mt-3" onClick={() => setView("top500")}>View the full Top 500 sample ranking →</button>
+              <p className="small text-muted mt-2 mb-0">The Top 20 above is the head of the ranking. The full 500-row universe — searchable and sortable — lives in Top 500 Sample Ranking.</p>
               <Disclaimer />
             </section>
           )}
 
           {view === "top500" && (
             <section className="pt-3">
-              <h2 className="h4">Top 500 Ranking — the full US + Canada universe</h2>
-              <p className="text-muted">All 500 US + Canada stocks, ranked by the same composite score as the Top 20 (momentum 30% + value 20% + quality 20% + supply/demand setup 30%). No NSE/BSE names — India is covered by <a href="https://indiainvest.vercel.app/" target="_blank" rel="noreferrer">IndiaInvest</a>. Search finds any symbol — try AAPL. Click a column heading to sort; 50 rows per page. Click a symbol to open its detail view.</p>
+              <h2 className="h4">Top 500 Sample Ranking — the full US + Canada sample universe (not a buy list, never advice)</h2>
+              <p className="mb-2"><StaleBadge /></p>
+              <p className="text-muted">All 500 US + Canada stocks in the frozen sample, ranked by the same composite score as the Top 20 (momentum 30% + value 20% + quality 20% + supply/demand setup 30%). No NSE/BSE names — India is covered by <a href="https://indiainvest.vercel.app/" target="_blank" rel="noreferrer">IndiaInvest</a>. Search finds any symbol — try AAPL. Click a column heading to sort; 50 rows per page. Click a symbol to open its detail view.</p>
               <div className="row g-2 mb-3">
                 <div className="col-md-6"><input className="form-control" type="search" placeholder="Search symbol, name or sector…" value={top500Search} onChange={(e) => { setTop500Search(e.target.value); setTop500Page(0); }} aria-label="Search the Top 500" /></div>
                 <div className="col-md-6 d-flex align-items-center"><span className="small text-muted">{top500Sort.sorted.length} of 500 shown · Page {top500PageSafe + 1} of {top500PageCount}</span></div>
@@ -1108,7 +1114,7 @@ export default function InvestEasyApp() {
                         {top500PageRows.map((s) => (
                           <tr key={s.symbol}>
                             <td>{stocks.indexOf(s) + 1}</td>
-                            <td><button type="button" className="btn btn-link p-0 fw-bold" onClick={() => openStock(s.symbol, "top500")} aria-label={`View ${s.symbol} details`} title={`View ${s.symbol} details`}>{s.symbol}</button> <span className="text-muted small">{s.name}</span><br /><span className="badge bg-light text-dark">{s.sector} · {s.country}</span></td>
+                            <td><button type="button" className="btn btn-link p-0 fw-bold" onClick={() => openStock(s.symbol, "top500")} aria-label={`View ${s.symbol} details`} title={`View ${s.symbol} details`}>{s.symbol}</button> <span className="text-muted small">{s.name}</span><br /><span className="badge bg-light text-dark">{s.sector} · {s.country}</span><br /><StaleBadge compact /></td>
                             <td style={{ minWidth: 130 }}><strong>{s.score}</strong><ScoreBar v={s.score} /><span className="small text-muted">M{s.momentum} · V{s.value} · Q{s.quality} · S&amp;D{s.sdSetup}</span></td>
                             <td>${s.price.toFixed(2)}<br /><span className={s.price >= s.prevClose ? "text-success small text-nowrap" : "text-danger small text-nowrap"}>{s.price >= s.prevClose ? "▲" : "▼"} vs prev close</span></td>
                             <td><ZoneBadge zone={s.zone} /><br /><span className="small text-muted">D ${money(s.demandLow)}–${money(s.demandHigh)}</span></td>
@@ -1139,16 +1145,16 @@ export default function InvestEasyApp() {
           {view === "signals" && (
             <section className="pt-3">
               <div className="d-flex justify-content-between align-items-center flex-wrap gap-2">
-                <h2 className="h4 mb-0">Today&apos;s Buy Signals — US &amp; Canada</h2>
-                <button className="btn btn-primary btn-sm" onClick={() => { setRecomputedAt(new Date().toLocaleString("en-CA", { timeZone: "America/Toronto" }).replace(/\.$/, "")); pushToast(`Signals re-checked against the bundled sample as of ${DATA_AS_OF} — ${signals.length} signals pass the rules. No live feed to refresh from.`, "info"); }}>Recompute now</button>
+                <h2 className="h4 mb-0">Sample Signals — Nov 25 snapshot, US &amp; Canada (stale, paper-only, never advice)</h2>
+                <button className="btn btn-primary btn-sm" onClick={() => { setRecomputedAt(new Date().toLocaleString("en-CA", { timeZone: "America/Toronto" }).replace(/\.$/, "")); pushToast(`Recomputed from the bundled ${DATA_AS_OF} sample only — no fresh or live data was fetched. ${signals.length} sample setups pass the rules.`, "info"); }}>Recompute from Nov 25 sample</button>
               </div>
-              <p className="text-muted">US + Canada only — NYSE, Nasdaq &amp; TSX. {`As of ${DATA_AS_OF}`} · computed from the bundled sample, not a live feed{recomputedAt ? ` · recomputed ${recomputedAt}` : ""}. Score ≥ 45, in a BOS-confirmed demand zone, and the long supply/demand setup must still pass on recompute. Signals only — no live orders. Click a symbol for its detail view.</p>
+              <p className="text-muted">US + Canada only — NYSE, Nasdaq &amp; TSX. <span suppressHydrationWarning>{staleSampleBanner()}</span>{recomputedAt ? ` · last recomputed from that same sample ${recomputedAt}` : ""}. {RECOMPUTE_SAMPLE_NOTE} Score ≥ 45, in a BOS-confirmed demand zone, and the long supply/demand setup must still pass on recompute. Signals only, paper-only, never advice — no live orders. Click a symbol for its detail view.</p>
               <div className="row g-2 mb-3">
-                <div className="col-md-6"><input className="form-control" type="search" placeholder="Search signals by symbol…" value={sigSearch} onChange={(e) => setSigSearch(e.target.value)} aria-label="Search buy signals" /></div>
+                <div className="col-md-6"><input className="form-control" type="search" placeholder="Search signals by symbol…" value={sigSearch} onChange={(e) => setSigSearch(e.target.value)} aria-label="Search sample signals" /></div>
                 <div className="col-md-6 d-flex align-items-center"><span className="small text-muted">{filteredSignals.length} of {signals.length} signals shown</span></div>
               </div>
               {signals.length === 0 && (
-                <div className="alert alert-secondary">No buy signals pass the rules right now. That is an honest empty state: the universe is re-scored on the next refresh, and the Recompute button re-runs the check.</div>
+                <div className="alert alert-secondary">No sample setups pass the rules in this Nov 25 snapshot. That is an honest empty state — the Recompute button re-runs the check on the same bundled Nov 25 sample — it never fetches fresh data.</div>
               )}
               {signals.length > 0 && filteredSignals.length === 0 && (
                 <div className="alert alert-secondary">No signals match that search. Clear it to see all {signals.length} signals.</div>
@@ -1161,10 +1167,11 @@ export default function InvestEasyApp() {
                         {/* align-items-start: the Score badge is a flex item, and
                             the default stretch made it as tall as the symbol
                             heading (44px) even though its text is one line. */}
-                        <div className="d-flex justify-content-between align-items-start">
+                        <div className="d-flex justify-content-between align-items-start flex-wrap gap-2">
                           <h3 className="h5 mb-1"><button type="button" className="btn btn-link p-0 fw-bold text-decoration-none" style={{ fontSize: "inherit", lineHeight: "inherit" }} onClick={() => openStock(s.symbol, "signals")} aria-label={`View ${s.symbol} details`} title={`View ${s.symbol} details`}>{s.symbol}</button> <small className="text-muted">${s.price.toFixed(2)}</small></h3>
-                          <span className="badge bg-primary text-nowrap">Score {s.score}</span>
+                          <span className="badge bg-primary text-nowrap">Sample score {s.score}</span>
                         </div>
+                        <p className="mb-2"><StaleBadge /></p>
                         <p className="small mb-1">Momentum {s.scoreBreakdown.momentum} · Value {s.scoreBreakdown.value} · Quality {s.scoreBreakdown.quality} · S&amp;D {s.scoreBreakdown.sdSetup}</p>
                         <p className="small mb-1">Demand zone ${money(s.demandLow)}–${money(s.demandHigh)}</p>
                         <TradeLevels entry={s.entry} stop={s.stop} target={s.target} rr={s.rr} />
@@ -1172,7 +1179,7 @@ export default function InvestEasyApp() {
                         <p className="small mb-1">{s.reason}</p>
                         <p className="small text-warning-emphasis mb-2"><strong>Caution:</strong> {s.caution}</p>
                         <div className="d-flex gap-2 flex-wrap">
-                          {s.isNewToday && <span className="badge bg-success">New today</span>}
+                          {s.isNewToday && <span className="badge bg-secondary">In Nov 25 sample</span>}
                           {mode === "personal" && heldSymbols.has(s.symbol) && <span className="badge bg-warning text-dark">★ You hold this</span>}
                           {mode === "personal" && watchlist.includes(s.symbol) && <span className="badge bg-info">☆ On your watchlist</span>}
                           <button className="btn btn-sm btn-outline-success" onClick={() => openBuyModal(s.symbol, "1000")}>Paper buy $1,000</button>
@@ -1189,12 +1196,13 @@ export default function InvestEasyApp() {
 
           {view === "supply" && (
             <section className="pt-3">
-              <h2 className="h4">Supply &amp; Demand Module — the InvestEasy signature</h2>
-              <p className="text-muted">BOS-validated swings, zones from each stock&apos;s own daily bars. Default minimum R:R {MIN_RR_DEFAULT}. Zones are trusted only after a break of structure confirms them. This zone engine is what the Top 20 Buy ranking and today&apos;s signals are built on. Scoring, zone labels and R:R levels now run on the shared @shared/investing engine (v0.1.0) — the same math IndiaInvest is built on, in one place.</p>
+              <h2 className="h4">Supply &amp; Demand Module — Nov 25 sample zones (never advice)</h2>
+              <p className="mb-2"><StaleBadge /></p>
+              <p className="text-muted">BOS-validated swings, zones from each stock&apos;s own daily bars. Default minimum R:R {MIN_RR_DEFAULT}. Zones are trusted only after a break of structure confirms them. This zone engine is what the Top 20 sample screen and the sample signals are built on. Scoring, zone labels and R:R levels now run on the shared @shared/investing engine (v0.1.0) — the same math IndiaInvest is built on, in one place.</p>
               <div className="row g-3">
                 <div className="col-md-6">
                   <div className="card"><div className="card-body">
-                    <h3 className="h6">Strategy config (JSON)</h3>
+                    <h3 className="h6">Strategy config (JSON) — runs on the Nov 25 sample</h3><StaleBadge />
                     <textarea className="form-control font-monospace" rows={11} value={sdConfig} onChange={(e) => setSdConfig(e.target.value)} aria-label="Supply and demand config JSON" />
                     <div className="d-flex gap-2 mt-2 flex-wrap">
                       <button className="btn btn-sm btn-primary" onClick={() => {
@@ -1219,7 +1227,7 @@ export default function InvestEasyApp() {
                 </div>
                 <div className="col-md-6">
                   <div className="card"><div className="card-body">
-                    <h3 className="h6">How a zone is built</h3>
+                    <h3 className="h6">How a zone is built</h3><StaleBadge />
                     <ol className="small mb-0">
                       <li>Take the last ~62 daily bars (~3 months — the free quote source&apos;s limit).</li>
                       <li>The demand zone sits at the window low, the supply zone at the window high — each at most 4% wide, narrowed when the range is tight so the two zones can never overlap.</li>
@@ -1230,7 +1238,7 @@ export default function InvestEasyApp() {
                   </div></div>
                 </div>
               </div>
-              <h3 className="h6 mt-4">{sdQuery ? `Zones — ${sdSort.sorted.length} of 500 matching “${sdSearch.trim()}”` : "Zones — Top 20"}</h3>
+              <h3 className="h6 mt-4">{sdQuery ? `Sample zones — ${sdSort.sorted.length} of 500 matching “${sdSearch.trim()}” (stale, never advice)` : "Sample zones — Top 20 (stale, never advice)"}</h3>
               <div className="row g-2 mb-3">
                 <div className="col-md-6"><input className="form-control" type="search" placeholder="Search all 500 zones by symbol, name or sector…" value={sdSearch} onChange={(e) => setSdSearch(e.target.value)} aria-label="Search supply and demand zones" /></div>
                 <div className="col-md-6 d-flex align-items-center"><span className="small text-muted">{sdQuery ? `${sdSort.sorted.length} of 500 stocks` : "Showing the Top 20 — type to search all 500. Click a symbol to open its detail view."}</span></div>
@@ -1247,7 +1255,7 @@ export default function InvestEasyApp() {
                     <tbody>
                       {sdSort.sorted.map((s) => (
                         <tr key={s.symbol}>
-                          <td><button type="button" className="btn btn-link p-0 fw-bold" onClick={() => openStock(s.symbol, "supply")} aria-label={`View ${s.symbol} details`} title={`View ${s.symbol} details`}>{s.symbol}</button></td>
+                          <td><button type="button" className="btn btn-link p-0 fw-bold" onClick={() => openStock(s.symbol, "supply")} aria-label={`View ${s.symbol} details`} title={`View ${s.symbol} details`}>{s.symbol}</button><br /><StaleBadge compact /></td>
                           <td><ZoneBadge zone={s.zone} /></td>
                           <td>${s.price.toFixed(2)}</td>
                           <td className="text-nowrap">${money(s.demandLow)} – ${money(s.demandHigh)}</td>
@@ -1266,7 +1274,8 @@ export default function InvestEasyApp() {
           {view === "stock" && detailStock && (
             <section className="pt-3">
               <button className="btn btn-sm btn-outline-secondary mb-3" onClick={() => setView(detailFrom)}>← Back to {detailFromLabel}</button>
-              <h2 className="h4">{detailStock.symbol} — {detailStock.name}</h2>
+              <h2 className="h4">{detailStock.symbol} — {detailStock.name} (Nov 25 sample, never advice)</h2>
+              <p className="mb-2"><StaleBadge /></p>
               <p className="text-muted">
                 <span className="badge bg-light text-dark">{detailStock.sector} · {detailStock.country}</span>{" "}
                 Rank #{stocks.indexOf(detailStock) + 1} of 500 · Score {detailStock.score} · ${detailStock.price.toFixed(2)}{" "}
@@ -1275,7 +1284,7 @@ export default function InvestEasyApp() {
               <div className="row g-3">
                 <div className="col-md-6">
                   <div className="card h-100"><div className="card-body">
-                    <h3 className="h6">Supply &amp; demand zones</h3>
+                    <h3 className="h6">Supply &amp; demand zones (sample)</h3><StaleBadge />
                     <p className="mb-2"><ZoneBadge zone={detailStock.zone} /> <span className="small text-muted ms-1">{detailStock.bosConfirmed ? "BOS confirmed — this zone is trusted (price broke the prior swing high and rallied ≥2% above the demand zone)." : "BOS not confirmed — the zone is shown but not trusted yet (no break of structure behind it)."}</span></p>
                     <ZoneLadder s={detailStock} />
                     <p className="small text-muted mt-3 mb-0">Zones come from the stock&apos;s own daily bars (~62 bars, Aug 28 – Nov 25, 2026): demand at the window low, supply at the window high, each at most 4% wide and narrowed when the range is tight so the two zones can never overlap. {`As of ${DATA_AS_OF}`} · sample data, not live quotes.</p>
@@ -1283,7 +1292,7 @@ export default function InvestEasyApp() {
                 </div>
                 <div className="col-md-6">
                   <div className="card h-100"><div className="card-body">
-                    <h3 className="h6">Score &amp; setup</h3>
+                    <h3 className="h6">Sample score &amp; setup</h3><StaleBadge />
                     <p className="mb-1"><strong>{detailStock.score}</strong> <span className="small text-muted">M{detailStock.momentum} · V{detailStock.value} · Q{detailStock.quality} · S&amp;D{detailStock.sdSetup}</span></p>
                     <ScoreBar v={detailStock.score} />
                     <p className="small mb-1 mt-2">RSI {detailStock.rsi} · Trend {detailStock.trend === "up" ? "▲ Up" : detailStock.trend === "down" ? "▼ Down" : "— Flat"} · Beta {detailStock.beta} · Div yield {detailStock.divYield}% · Market cap ${detailStock.marketCapB.toFixed(2)}B</p>
@@ -1295,7 +1304,7 @@ export default function InvestEasyApp() {
               </div>
               {detailSignal && (
                 <div className="card mt-3"><div className="card-body">
-                  <h3 className="h6">Today&apos;s buy signal — {detailSignal.symbol}</h3>
+                  <h3 className="h6">Nov 25 sample signal — {detailSignal.symbol} (stale, paper-only, never advice)</h3><StaleBadge />
                   <p className="small mb-1">Demand zone ${money(detailSignal.demandLow)}–${money(detailSignal.demandHigh)}</p>
                   <TradeLevels entry={detailSignal.entry} stop={detailSignal.stop} target={detailSignal.target} rr={detailSignal.rr} />
                   <p className="small mb-1"><LinkageBadge linkage={detailSignal.linkage} />{detailSignal.linkage !== "none" && <span> — {detailSignal.linkageNote}</span>} <span className="text-muted">· Regime: {detailSignal.regime}</span></p>
@@ -1314,18 +1323,19 @@ export default function InvestEasyApp() {
 
           {view === "stock" && !detailStock && (
             <section className="pt-3">
-              <div className="alert alert-secondary">That stock could not be found. <button className="btn btn-link p-0" onClick={() => setView("top500")}>Open the Top 500 ranking →</button></div>
+              <div className="alert alert-secondary">That stock could not be found. <button className="btn btn-link p-0" onClick={() => setView("top500")}>Open the Top 500 sample ranking →</button></div>
               <Disclaimer />
             </section>
           )}
 
           {view === "chain" && (
             <section className="pt-3">
-              <h2 className="h4">AI ↔ Energy Linkage &amp; Power-Chain Linked Triggers</h2>
+              <h2 className="h4">AI ↔ Energy Linkage &amp; Power-Chain — sample chains (paper-only, never advice)</h2>
+              <p className="mb-2"><StaleBadge /></p>
               <p className="text-muted">When an AI leader confirms, the chain arms the energy follower — the follower fires only on its own confirmation. If the leader fails, the chain cancels and says why.</p>
               <details className="small text-muted mb-3">
                 <summary>Learn more — how this differs from broker conditional orders</summary>
-                <span>AI leaders: NVDA, AMD, AVGO, MSFT, GOOGL, AMZN, META (ANT in the cluster). Energy followers: XOM, CVX, COP, OXY, SLB + utilities. IBKR conditional orders and Fidelity contingent orders are one hand-set threshold on one order — this is a discovered linkage with confirmation, chain backtest and robo tilt, which none of the 16 assessed platforms pre-builds. TradingView multi-condition alerts are same-symbol only. None discovers the AI→energy linkage, pre-builds the chain, requires follower confirmation, backtests the chain, or tilts a robo on it.</span>
+                <span>AI leaders: NVDA, AMD, AVGO, MSFT, GOOGL, AMZN, META (ANT in the cluster). Energy followers: XOM, CVX, COP, OXY, SLB + utilities. IBKR conditional orders and Fidelity contingent orders are one hand-set threshold on one order — this is a discovered linkage with confirmation, chain backtest and robo illustration, which none of the 16 assessed platforms pre-builds. TradingView multi-condition alerts are same-symbol only. None discovers the AI→energy linkage, pre-builds the chain, requires follower confirmation, backtests the chain, or illustrates a robo allocation from it.</span>
               </details>
               <div className="row g-3">
                 {displayChains.map((c) => (
@@ -1333,6 +1343,7 @@ export default function InvestEasyApp() {
                     <div className={`card card-lift h-100 border-${c.status === "confirmed" ? "success" : c.status === "cancelled" ? "danger" : "warning"}`}>
                       <div className="card-body">
                         <h3 className="h6">{c.leader} → {c.followers.join(" + ")}</h3>
+                        <p className="mb-2"><StaleBadge /></p>
                         <span className={`badge bg-${c.status === "confirmed" ? "success" : c.status === "cancelled" ? "danger" : "warning"}`}>{c.status.toUpperCase()}</span>
                         {chainSimState[c.id] && <span className="badge bg-secondary ms-1">SIMULATED</span>}
                         <p className="small mt-2 mb-2">{c.reason}</p>
@@ -1358,7 +1369,7 @@ export default function InvestEasyApp() {
                             <button className="btn btn-sm btn-outline-secondary" onClick={() => {
                               setChainSimState((p) => { const n = { ...p }; delete n[c.id]; return n; });
                               setChainSim((p) => { const n = { ...p }; delete n[c.id]; return n; });
-                              pushToast(`Chain ${c.leader} → ${c.followers.join(" + ")}: simulation reset to the live chain state.`, "info");
+                              pushToast(`Chain ${c.leader} → ${c.followers.join(" + ")}: simulation reset to the sample chain state.`, "info");
                             }}>Reset simulation</button>
                           )}
                         </div>
@@ -1377,11 +1388,12 @@ export default function InvestEasyApp() {
 
           {view === "backtest" && (
             <section className="pt-3">
-              <h2 className="h4">Backtesting, Walk-Forward, Time Machine &amp; Closed-Loop Learning</h2>
+              <h2 className="h4">Backtesting, Walk-Forward, Time Machine &amp; Closed-Loop — historical sample (never advice)</h2>
+              <p className="mb-2"><StaleBadge /></p>
               <p className="text-muted">2-year validation runs on <strong>monthly bars, Nov 2024 – Nov 2026</strong> (25 bars). Daily stress tests use the ~62 daily bars the free quote source serves (~3 months) — that limit is stated, not hidden. A deeper daily data source is still needed for a true 2-year daily test.</p>
 
               <div className="card mb-3 border-success"><div className="card-body">
-                <h3 className="h6">Loss-limit verification — the check that must pass</h3>
+                <h3 className="h6">Loss-limit verification — the check that must pass</h3><StaleBadge />
                 <ul className="mb-0 small">
                   <li>Risk per trade: <strong>{lossCheck.riskPerTradePct}% of the account</strong> (max $1,000 on $100,000).</li>
                   <li>Worst case in the verification table: <strong>{lossCheck.worstCase.trade} at {lossCheck.worstCase.lossUsd} = {lossCheck.worstCase.lossPct}% of the $100k paper account — within the 1% limit.</strong></li>
@@ -1401,7 +1413,7 @@ export default function InvestEasyApp() {
 
               {(btRunning || btProgress < 100) && (
                 <div className="mb-3" aria-live="polite">
-                  <div className="d-flex justify-content-between small"><span>{btRunning ? `Running backtest — ${btStrategy} on ${btSymbol}…` : "Backtest complete."}</span><span>{btProgress}%</span></div>
+                  <div className="d-flex justify-content-between small"><span>{btRunning ? `Running backtest on the bundled sample bars — ${btStrategy} on ${btSymbol}…` : "Backtest complete."}</span><span>{btProgress}%</span></div>
                   <div className="progress" role="progressbar" aria-valuenow={btProgress} aria-valuemin={0} aria-valuemax={100}>
                     <div className="progress-bar progress-bar-striped progress-bar-animated" style={{ width: `${btProgress}%` }} />
                   </div>
@@ -1409,11 +1421,12 @@ export default function InvestEasyApp() {
               )}
 
               <div className="card mb-3"><div className="card-body">
-                <h3 className="h6">Price path — {btSymbol}</h3>
+                <h3 className="h6">Sample price path — {btSymbol}</h3><StaleBadge />
                 <PricePath symbol={btSymbol} price={priceOf(btSymbol)} />
               </div></div>
 
-              <h3 className="h6">2-year backtest — {btStrategy} on {BACKTEST_STOCKS.join(", ")} (monthly bars)</h3>
+              <h3 className="h6">2-year backtest — {btStrategy} on {BACKTEST_STOCKS.join(", ")} (monthly sample bars, paper-only)</h3>
+              <p className="mb-2"><StaleBadge /></p>
               <div className="row g-3 mb-3">
                 <div className="col-md-8"><VerdictBar pass={btCounts.pass} watch={btCounts.watch} fail={btCounts.fail} /></div>
                 <div className="col-md-4">
@@ -1428,7 +1441,7 @@ export default function InvestEasyApp() {
                   <tbody>
                     {btSort.sorted.map(({ sym, r }) => (
                       <tr key={sym}>
-                        <td><strong>{sym}</strong></td>
+                        <td><strong>{sym}</strong><br /><StaleBadge compact /></td>
                         <td className={r.totalReturnPct >= 0 ? "text-success" : "text-danger"}>{r.totalReturnPct >= 0 ? "+" : ""}{r.totalReturnPct}%</td>
                         <td>{r.maxDrawdownPct}%</td>
                         <td>{r.winRatePct}%</td>
@@ -1516,6 +1529,7 @@ export default function InvestEasyApp() {
                   <div className="card p-3 p-md-4 mb-3">
                     <div className="d-flex justify-content-between align-items-center gap-2 flex-wrap">
                       <h3 className="h6 mb-0">{btSteps[btCarousel.idx].title} — {btCarousel.idx + 1} of {btSteps.length}</h3>
+                      <StaleBadge />
                       <span className="small text-muted">Drag, swipe, or use Next →</span>
                     </div>
                     <div
@@ -1548,17 +1562,18 @@ export default function InvestEasyApp() {
 
           {view === "paper" && (
             <section className="pt-3">
-              <h2 className="h4">Paper Trading — virtual $100,000</h2>
+              <h2 className="h4">Paper Trading — virtual $100,000, valued at stale sample prices</h2>
+              <p className="mb-2"><StaleBadge /></p>
               <p className="text-muted">Fractional shares. No broker connected, no live orders. Positions, GTT triggers and journal entries are saved in this browser only.</p>
               <div className="row g-3">
                 <div className="col-md-4"><div className="card card-lift"><div className="card-body">
-                  <h3 className="h6">Buy (paper)</h3>
-                  <p className="small text-muted">Open a buy ticket — pick the stock, amount and account, then confirm. Nothing is a live order.</p>
+                  <h3 className="h6">Buy (paper)</h3><StaleBadge />
+                  <p className="small text-muted">Open a paper-buy ticket — pick the stock, amount and account, then confirm. Nothing is a live order.</p>
                   <p className="small mb-2">Cash available: ${moneyGrouped(cash)}</p>
-                  <button className="btn btn-success w-100" onClick={() => openBuyModal("NVDA", "1000")}>Open buy ticket</button>
+                  <button className="btn btn-success w-100" onClick={() => openBuyModal("NVDA", "1000")}>Open paper-buy ticket</button>
                 </div></div></div>
                 <div className="col-md-4"><div className="card card-lift"><div className="card-body">
-                  <h3 className="h6">GTT standing trigger (up to 1 year, OCO)</h3>
+                  <h3 className="h6">GTT standing trigger (up to 1 year, OCO)</h3><StaleBadge />
                   <p className="small text-muted">Borrowed from Zerodha GTT: a standing order that fires at the trigger price, then exits at target or stop — whichever comes first.</p>
                   <button className="btn btn-primary w-100" onClick={() => { setGttErr(""); setModal("gtt"); }}>New standing trigger</button>
                   {gtts.length > 0 && (
@@ -1570,7 +1585,7 @@ export default function InvestEasyApp() {
                   )}
                 </div></div></div>
                 <div className="col-md-4"><div className="card card-lift"><div className="card-body">
-                  <h3 className="h6">Basket order — buy the set, see the total first</h3>
+                  <h3 className="h6">Basket order — buy the set, see the total first</h3><StaleBadge />
                   <p className="small text-muted">Basket: {basket.join(", ")} — $1,000 each.</p>
                   <p className="fw-bold">Total cost up front: ${(basket.reduce((a, s) => a + 1000, 0)).toLocaleString("en-CA")}</p>
                   <button className="btn btn-outline-primary w-100" onClick={() => {
@@ -1586,8 +1601,8 @@ export default function InvestEasyApp() {
                 </div></div></div>
               </div>
 
-              <h3 className="h6 mt-4">Open paper positions</h3>
-              {positions.length === 0 ? <p className="text-muted">No open paper positions yet — buy above, or use a one-tap paper buy from Today&apos;s Buy Signals.</p> : (
+              <h3 className="h6 mt-4">Open paper positions (sample-priced)</h3>
+              {positions.length === 0 ? <p className="text-muted">No open paper positions yet — buy above, or use a paper buy from Sample Signals (Nov 25).</p> : (
                 <div className="table-responsive"><table className="table table-striped table-hover align-middle">
                   <thead><tr><th>Stock</th><th>Shares</th><th>Avg cost</th><th>Price</th><th>Value</th><th>P&amp;L</th><th>Account</th><th></th></tr></thead>
                   <tbody>
@@ -1596,7 +1611,7 @@ export default function InvestEasyApp() {
                       const pnl = v - p.shares * p.avgCost;
                       return (
                         <tr key={`${p.symbol}-${p.account}`}>
-                          <td><strong>{p.symbol}</strong></td><td>{p.shares.toFixed(4)}</td><td>${p.avgCost.toFixed(2)}</td>
+                          <td><strong>{p.symbol}</strong><br /><StaleBadge compact /></td><td>{p.shares.toFixed(4)}</td><td>${p.avgCost.toFixed(2)}</td>
                           <td>${priceOf(p.symbol).toFixed(2)}</td><td>${v.toFixed(2)}</td>
                           <td className={pnl >= 0 ? "text-success" : "text-danger"}>{pnl >= 0 ? "+" : ""}${pnl.toFixed(2)}</td>
                           <td>{p.account}</td>
@@ -1609,7 +1624,7 @@ export default function InvestEasyApp() {
               )}
 
               <div className="card mt-3"><div className="card-body">
-                <h3 className="h6">Historical replay — practice on the past</h3>
+                <h3 className="h6">Historical replay — practice on the past</h3><StaleBadge />
                 <div className="row g-2 align-items-end">
                   <div className="col-md-3"><label className="form-label">Stock</label>
                     <select className="form-select" value={replaySymbol} onChange={(e) => { setReplaySymbol(e.target.value); setReplayIdx(0); }}>{BACKTEST_STOCKS.map((s) => <option key={s} value={s}>{s}</option>)}</select></div>
@@ -1630,12 +1645,12 @@ export default function InvestEasyApp() {
           {view === "portfolio" && (
             <section className="pt-3">
               <div className="d-flex justify-content-between align-items-center flex-wrap gap-2">
-                <h2 className="h4 mb-0">Portfolio — TFSA / RRSP / Non-registered / IRA</h2>
+                <h2 className="h4 mb-0">Portfolio — TFSA / RRSP / Non-registered / IRA (sample-priced, never advice)</h2>
                 <button className="btn btn-sm btn-outline-secondary no-print" onClick={() => window.print()}>Print report</button>
               </div>
-              <p className="text-muted">CAD totals at the live FX rate {FX_CAD_PER_USD} CAD per USD. Your demo holdings are shown below; paper positions from the Paper Trading tab are included at the bottom. Click a column heading to sort.</p>
+              <p className="text-muted">CAD totals at the sample FX rate {FX_CAD_PER_USD} CAD per USD {`(bundled sample as of ${DATA_AS_OF} — not a live rate)`}. Your demo holdings are shown below; paper positions from the Paper Trading tab are included at the bottom. Click a column heading to sort.</p>
               <div className="card mb-3"><div className="card-body">
-                <h3 className="h6">Allocation by account</h3>
+                <h3 className="h6">Allocation by account</h3><StaleBadge />
                 <Donut slices={pfByAccount} />
               </div></div>
               <div className="row g-2 mb-3">
@@ -1652,7 +1667,7 @@ export default function InvestEasyApp() {
                   <tbody>
                     {pfSort.sorted.map((r) => (
                       <tr key={r.key}>
-                        <td><strong>{r.symbol}</strong> {r.paper && <span className="badge bg-info">paper</span>}</td>
+                        <td><strong>{r.symbol}</strong> {r.paper && <span className="badge bg-info">paper</span>}<br /><StaleBadge compact /></td>
                         <td>{r.paper ? r.shares.toFixed(4) : r.shares}</td>
                         <td>${r.avgCost.toFixed(2)}</td>
                         <td>${r.price.toFixed(2)}</td>
@@ -1665,7 +1680,7 @@ export default function InvestEasyApp() {
                 </table>
               </div>
               <div className="card"><div className="card-body">
-                <h3 className="h6">Console-style report</h3>
+                <h3 className="h6">Console-style report</h3><StaleBadge />
                 <p className="small mb-1">Holdings value (USD): ${moneyGrouped(pfConsoleTotalUsd)}{pfAccount !== "all" ? ` — ${pfAccount} only` : ""} · (CAD): ${moneyGrouped(pfConsoleTotalUsd * FX_CAD_PER_USD)}</p>
                 <p className="small mb-1">Paper account value: ${moneyGrouped(accountValue)} (cash ${moneyGrouped(cash)} + positions ${moneyGrouped(portfolioValue)})</p>
                 <p className="small mb-0">Tax shape (Canada): TFSA — tax-free growth; RRSP — tax-deferred; Non-registered — capital gains / dividends taxable. This is a tracker, not tax advice.</p>
@@ -1676,10 +1691,11 @@ export default function InvestEasyApp() {
 
           {view === "calendar" && (
             <section className="pt-3">
-              <h2 className="h4">Earnings &amp; Events Calendar</h2>
+              <h2 className="h4">Earnings &amp; Events Calendar — bundled sample events</h2>
+              <p className="mb-2"><StaleBadge /></p>
               <p className="text-muted">Includes ANT lock-up unlocks, sized as % of float — a supply event, not just a date.</p>
               <div className="card mb-3"><div className="card-body">
-                <h3 className="h6">Anthropic (ANT) lock-up unlocks — the live supply example</h3>
+                <h3 className="h6">Anthropic (ANT) lock-up unlocks — the sample supply example</h3><StaleBadge />
                 <p className="small text-muted mb-2">IPO $83; day-1 close $97.17. The first four tranches roughly double the float (Dec–Feb).</p>
                 {(() => {
                   const antBars = antUnlockChart();
@@ -1717,7 +1733,7 @@ export default function InvestEasyApp() {
                 <thead><tr><SortTh label="Date" k="date" sort={calSort} /><SortTh label="Event" k="title" sort={calSort} /><SortTh label="Type" k="kind" sort={calSort} /><SortTh label="Impact" k="impact" sort={calSort} /><th>Detail</th></tr></thead>
                 <tbody>
                   {calSort.sorted.map((e) => (
-                    <tr key={e.date + e.title}><td>{e.date}</td><td><strong>{e.title}</strong></td><td>{e.kind}</td>
+                    <tr key={e.date + e.title}><td>{e.date}<br /><StaleBadge compact /></td><td><strong>{e.title}</strong></td><td>{e.kind}</td>
                       <td><span className={`badge bg-${e.impact === "high" ? "danger" : e.impact === "medium" ? "warning text-dark" : "secondary"}`}>{e.impact}</span></td>
                       <td className="small">{e.detail}</td></tr>
                   ))}
@@ -1730,7 +1746,7 @@ export default function InvestEasyApp() {
           {view === "journal" && (
             <section className="pt-3">
               <div className="d-flex justify-content-between align-items-center flex-wrap gap-2">
-                <h2 className="h4 mb-0">Trade Journal — and what it changes</h2>
+                <h2 className="h4 mb-0">Trade Journal — paper entries, sample prices</h2>
                 <div className="d-flex gap-2">
                   <button className="btn btn-sm btn-outline-secondary no-print" onClick={() => window.print()}>Print journal</button>
                   <button className="btn btn-sm btn-primary" onClick={() => { setJSymbol(""); setJAction(""); setJReason(""); setJOutcome(""); setJLesson(""); setModal("journal"); }}>Add entry</button>
@@ -1745,7 +1761,7 @@ export default function InvestEasyApp() {
                 <thead><tr><SortTh label="Date" k="date" sort={jSort} /><SortTh label="Stock" k="symbol" sort={jSort} /><th>Action</th><th>Reason</th><th>Outcome</th><th>Lesson</th></tr></thead>
                 <tbody>
                   {jSort.sorted.map((j) => (
-                    <tr key={j.id}><td>{j.date}</td><td><strong>{j.symbol}</strong></td><td>{j.action}</td><td className="small">{j.reason}</td><td>{j.outcome}</td><td className="small">{j.lesson}</td></tr>
+                    <tr key={j.id}><td>{j.date}<br /><StaleBadge compact /></td><td><strong>{j.symbol}</strong></td><td>{j.action}</td><td className="small">{j.reason}</td><td>{j.outcome}</td><td className="small">{j.lesson}</td></tr>
                   ))}
                 </tbody>
               </table></div>
@@ -1755,14 +1771,15 @@ export default function InvestEasyApp() {
 
           {view === "robo" && (
             <section className="pt-3">
-              <h2 className="h4">InvestEasy Robo — adaptive mode</h2>
-              <p className="text-muted">Fidelity Go + Wealthsimple hybrid. Unlike questionnaire robos with a fixed target, this one tilts allocation on live signals — and says why in plain language. {mode === "personal" ? "Personal mode: tilts reflect your own portfolio signals." : "Shared mode: tilts use the impersonal universe only."}</p>
+              <h2 className="h4">Robo Illustration — hypothetical sample allocation (not a recommendation, never advice)</h2>
+              <p className="mb-2"><StaleBadge /></p>
+              <p className="text-muted">Fidelity Go + Wealthsimple hybrid. Unlike questionnaire robos with a fixed target, this illustration shows a hypothetical allocation derived from the stale Nov 25 sample signals — and says why in plain language. It is not a recommendation for your money and nothing is bought or sold. {mode === "personal" ? "Personal mode: illustration reflects your paper portfolio signals." : "Shared mode: illustration uses the impersonal universe only."}</p>
               <div className="table-responsive"><table className="table table-striped table-hover align-middle">
-                <thead><tr><th>Sleeve</th><th>Base</th><th>Tilt now</th><th>Change</th><th>Why, in plain language</th></tr></thead>
+                <thead><tr><th>Sleeve</th><th>Base</th><th>Illustrated sample % (not advice)</th><th>Change vs base</th><th>Why, in plain language</th></tr></thead>
                 <tbody>
                   {robo.map((r) => (
                     <tr key={r.sleeve}>
-                      <td><strong>{r.sleeve}</strong></td><td>{r.basePct}%</td><td><strong>{r.tiltPct}%</strong></td>
+                      <td><strong>{r.sleeve}</strong><br /><StaleBadge compact /></td><td>{r.basePct}%</td><td><strong>{r.tiltPct}%</strong></td>
                       <td className={r.tiltPct > r.basePct ? "text-success" : r.tiltPct < r.basePct ? "text-danger" : ""}>{r.tiltPct > r.basePct ? `+${r.tiltPct - r.basePct}pts` : r.tiltPct < r.basePct ? `${r.tiltPct - r.basePct}pts` : "—"}</td>
                       <td className="small">{r.reason}</td>
                     </tr>
@@ -1806,7 +1823,7 @@ export default function InvestEasyApp() {
                 </div>
                 <CarouselNav label="lesson" count={LEARN_LESSONS.length} c={learnCarousel} />
               </div>
-              <h3 className="h5">Broker-fit guide — best of the best, by profile</h3>
+              <h3 className="h5">Broker-fit guide — by profile (no broker connected, paper-only)</h3>
               <p className="text-muted small">No broker is connected. Products stay broker-free and paper-only until you pick one.</p>
               <div className="table-responsive"><table className="table table-striped table-hover">
                 <thead><tr><th>Broker</th><th>Best for</th><th>What InvestEasy borrows</th></tr></thead>
@@ -1817,8 +1834,8 @@ export default function InvestEasyApp() {
                 </tbody>
               </table></div>
               <div className="card"><div className="card-body">
-                <h3 className="h6">No-code rule builder</h3>
-                <p className="small text-muted">Build a rule in words; it becomes a JSON config the supply &amp; demand module can run. Example: “Buy when price enters a demand zone after a break of structure, with R:R at least 2.5 and RSI below 70.”</p>
+                <h3 className="h6">No-code rule builder — runs on the Nov 25 sample</h3><StaleBadge />
+                <p className="small text-muted">Build a rule in words; it becomes a JSON config the supply &amp; demand module can run. Example: “Paper-buy when price enters a demand zone after a break of structure, with R:R at least 2.5 and RSI below 70.” Rules run on the bundled Nov 25 sample only — never fresh data, never advice.</p>
                 <button className="btn btn-primary" onClick={() => setModal("rule")}>Open rule builder</button>
                 {sdMsg && <p className="small mt-2 mb-0">{sdMsg}</p>}
               </div></div>
@@ -1827,8 +1844,9 @@ export default function InvestEasyApp() {
           )}
 
           <footer className="mt-4 pt-3 border-top small text-muted">
-            <p className="mb-1">InvestEasy v1.0 — free now; freemium later (no billing in this build). Top 500 US+Canada · Supply &amp; demand · Power-Chain · Backtest · Paper trading ($100k virtual) · TFSA/RRSP.</p>
-            <p className="mb-0">Signals only — not advice. Paper trading only; no live orders, ever.</p>
+            <p className="mb-1">InvestEasy v1.0 Beta — free now; freemium later (no billing in this build). Top 500 US+Canada · Supply &amp; demand · Power-Chain · Backtest · Paper trading ($100k virtual) · TFSA/RRSP.</p>
+            <p className="mb-1" suppressHydrationWarning>{staleSampleBanner()}.</p>
+            <p className="mb-0">Signals only — never advice. Paper trading only; no live orders, ever.</p>
           </footer>
         </main>
       </div>
@@ -1849,13 +1867,14 @@ export default function InvestEasyApp() {
           }}>Confirm paper buy</button>
         </>
       }>
-        <p className="small text-muted">Paper only — no broker is connected and no live order is ever placed.</p>
+        <p className="small text-muted">Paper only — no broker is connected and no live order is ever placed. Prices are the stale sample below.</p>
+        <p className="mb-2"><StaleBadge /></p>
         <label className="form-label">Stock</label>
         <select className="form-select mb-2" value={buySymbol} onChange={(e) => setBuySymbol(e.target.value)}>
           {stocks.map((s) => <option key={s.symbol} value={s.symbol}>{s.symbol} — ${s.price.toFixed(2)}</option>)}
         </select>
         <label className="form-label">Amount (USD)</label>
-        <input className={`form-control mb-2 ${buyErr ? "is-invalid" : ""}`} value={buyAmount} onChange={(e) => { setBuyAmount(e.target.value); setBuyErr(""); }} inputMode="decimal" aria-label="Buy amount in USD" />
+        <input className={`form-control mb-2 ${buyErr ? "is-invalid" : ""}`} value={buyAmount} onChange={(e) => { setBuyAmount(e.target.value); setBuyErr(""); }} inputMode="decimal" aria-label="Paper-buy amount in USD" />
         <label className="form-label">Account</label>
         <select className="form-select mb-2" value={buyAccount} onChange={(e) => setBuyAccount(e.target.value as Position["account"])}><option>TFSA</option><option>RRSP</option><option>Non-registered</option><option>IRA</option></select>
         <p className="small text-muted mb-0">Cash available: ${cash.toFixed(2)} · Price: ${priceOf(buySymbol).toFixed(2)} · Shares: {((parseFloat(buyAmount) || 0) / (priceOf(buySymbol) || 1)).toFixed(4)}</p>
@@ -1868,7 +1887,8 @@ export default function InvestEasyApp() {
           <button className="btn btn-primary" onClick={addGtt}>Set standing trigger</button>
         </>
       }>
-        <p className="small text-muted">A standing order (up to 1 year, OCO): fires at the trigger price, then exits at target or stop — whichever comes first. Paper only.</p>
+        <p className="small text-muted">A standing paper trigger (up to 1 year, OCO) checked against stale sample prices only: fires at the trigger price, then exits at target or stop — whichever comes first. Paper only, never a live order.</p>
+        <p className="mb-2"><StaleBadge /></p>
         <label className="form-label">Stock</label>
         <select className="form-select mb-2" value={gttSymbol} onChange={(e) => setGttSymbol(e.target.value)}>
           {stocks.map((s) => <option key={s.symbol} value={s.symbol}>{s.symbol} — ${s.price.toFixed(2)}</option>)}
@@ -1885,14 +1905,15 @@ export default function InvestEasyApp() {
         <>
           <button className="btn btn-outline-secondary" onClick={() => setModal(null)}>Cancel</button>
           <button className="btn btn-primary" onClick={() => {
-            const msg = `Rule saved: ${rbWhen} ${rbAnd}, ${rbThen}. It runs against the bundled sample in the Signals tab.`;
+            const msg = `Rule saved: ${rbWhen} ${rbAnd}, ${rbThen}. It runs against the bundled Nov 25, 2026 sample in the Sample Signals tab — no fresh data is fetched.`;
             setSdMsg(msg);
             pushToast("Rule saved.");
             setModal(null);
           }}>Save rule</button>
         </>
       }>
-        <p className="small text-muted">Build a rule in words; it becomes a JSON config the supply &amp; demand module can run.</p>
+        <p className="small text-muted">Build a rule in words; it becomes a JSON config the supply &amp; demand module can run on the bundled Nov 25 sample only — never fresh data, never advice.</p>
+        <p className="mb-2"><StaleBadge /></p>
         <label className="form-label">When</label>
         <select className="form-select mb-2" value={rbWhen} onChange={(e) => setRbWhen(e.target.value)}>
           <option>Price enters a demand zone</option><option>Price breaks above a swing high (BOS)</option><option>RSI drops below 30</option><option>AI leader confirms, then follower confirms</option>

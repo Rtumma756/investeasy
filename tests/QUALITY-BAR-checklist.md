@@ -40,12 +40,12 @@ live probe + parent UAT + phone test follow after deploy.
 | # | Check | Covered by |
 |---|-------|------------|
 | A1 | Homepage HTTP 200 | smoke.sh |
-| A2 | Today's signals count > 0 (was 17 on Dec 2 + Dec 3 live fetch; 19 after the Dec 4 zone-overlap fix) — guards the `deriveZones` zone fix | smoke.sh |
+| A2 | Sample signals count > 0 (was 17 on Dec 2 + Dec 3 live fetch; 19 after the Dec 4 zone-overlap fix) — guards the `deriveZones` zone fix | smoke.sh |
 | A7 | Zone invariants: no overlapping zones, no signal inside its supply zone, labels match zoneLabel, Power-Chain figures match computed data | zones.sh |
 | A8 | S&D search filters the full 500-stock universe + stock detail view reachable from Top 20 / Top 500 / signals / S&D (static guards) | zones.sh |
 | A3 | "Data as of Nov 25, 2026." + "Sample data, not live quotes." + "~62 trading days" all on the page | smoke.sh |
 | A4 | Disclaimer "Signals only — not advice. Paper trading only; no live orders, ever." on the page | smoke.sh |
-| A5 | Top 20 Buy, Market regime, Virtual $100k paper account render | smoke.sh |
+| A5 | Top 20 Sample Screen, Market regime, Virtual $100k paper account render | smoke.sh |
 | A6 | "No Indian stocks here" + "Which app is which" + "How it works — 3 steps" render | smoke.sh |
 
 ## Browser (live click-through)
@@ -89,10 +89,10 @@ live probe + parent UAT + phone test follow after deploy.
   no instant-swap flash. Favicon loads (no 404 in the console).
 
 ### Ranking & signals
-- [ ] **B1 — Top 20 Buy is 20 rows, ranked.** Composite scores shown; spot-check
+- [ ] **B1 — Top 20 Sample Screen is 20 rows, ranked.** Composite scores shown; spot-check
   one row against the stated weights (momentum 30%, value 20%, quality 20%,
   S&D setup 30%). All 20 verified Nov 29, 2026.
-- [ ] **B2 — Today's Buy Signals lists signals (expect 19 on current sample
+- [ ] **B2 — Sample Signals (Nov 25) lists signals (expect 19 on current sample
   data, after the Dec 4 zone-overlap fix; was 17).** Each shows score,
   demand zone, entry / stop / target at R:R 2.5:1, linkage state, regime,
   plain-language reason, "as of" stamp. Spot-check one signal's demand

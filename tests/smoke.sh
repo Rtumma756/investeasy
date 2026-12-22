@@ -14,13 +14,14 @@
 #      disclosure.
 #   APP at /app (the app itself, moved from / Dec 6, 2026):
 #   3. /app returns HTTP 200.
-#   4. Today's Buy Signals count is above 0 — guards the zone fix
+#   4. Sample Signals count is above 0 — guards the zone fix (labels
+#      scrubbed to stale-sample/never-advice in the Dec 22 audit reconcile)
 #      (deriveZones in lib/data.ts). If this ever reads 0, the Signals
 #      page is empty again: STOP, do not ship.
 #   5. Data honesty: as-of date + "sample data, not live quotes" +
 #      the ~62 daily-bar limit are all disclosed on the page.
 #   6. Disclaimer ("not advice", "paper trading only") is present.
-#   7. Top 20 Buy, market regime, virtual $100k paper account render.
+#   7. Top 20 Sample Screen, market regime, virtual $100k paper account render.
 #   8. US+Canada-only scope copy ("No Indian stocks here") is present.
 #   9. The 3-step "How it works" and "Which app is which" sections render.
 #
@@ -86,13 +87,13 @@ check "Hero CTA 'Launch app' renders" has "Launch app"
 check "Hero CTA links to /app" grep -q 'href="/app"' "$page"
 check "Hero free note renders" has "Free — no account, no card, no paywall."
 check "Hero 3-step How it works renders" has "How it works — 3 steps"
-check "Hero disclaimer present" has "Signals only — not advice. Paper trading only; no live orders, ever."
-check "Hero data as-of date disclosed (Nov 25, 2026)" has "Data as of Nov 25, 2026."
-check "Hero sample-data disclosure present" has "Sample data, not live quotes."
+check "Hero disclaimer present" has "Signals only — never advice. Paper trading only; no live orders, ever."
+check "Hero stale-sample as-of disclosed (Nov 25, 2026)" has "Stale sample data as of Nov 25, 2026"
+check "Hero sample-data disclosure present" has "not live quotes"
 
 # --- App markers (checked on /app) ---
-check "Top 20 Buy renders" app_has "Top 20 Buy"
-check "Today's signals section renders" app_has "Today's signals"
+check "Top 20 Sample Screen renders" app_has "Top 20 Sample Screen"
+check "Sample signals section renders" app_has "Sample signals (Nov 25)"
 check "3-step How it works renders" app_has "How it works — 3 steps"
 check "Which app is which renders" app_has "Which app is which"
 check "US+Canada-only scope (no Indian stocks here)" app_has "No Indian stocks here"
@@ -100,8 +101,8 @@ check "Market regime renders" app_has "Market regime"
 check "Virtual \$100k paper account renders" app_has "Virtual \$100k start"
 
 # --- Data honesty (standing rule 4): all three disclosures must be present ---
-check "Data as-of date disclosed (Nov 25, 2026)" app_has "Data as of Nov 25, 2026."
-check "Sample-data disclosure present" app_has "Sample data, not live quotes."
+check "Stale-sample as-of disclosed (Nov 25, 2026)" app_has "Stale sample data as of Nov 25, 2026"
+check "Sample-data disclosure present" app_has "not live quotes"
 check "Daily-bar limit disclosed (~62 trading days)" app_has "~62 trading days"
 
 # --- Dec 6 tiny-fix round: money figures + as-of spacing must not regress ---
@@ -139,12 +140,12 @@ fi
 check "Disclaimer present (not advice / paper trading only)" app_has "Signals only — not advice. Paper trading only; no live orders, ever."
 
 # --- Signals count above 0 (guards the zone fix) ---
-sig_line="$(grep -oE '[0-9]+ buy signals from the Top 500' "$app_text" | head -n 1)"
+sig_line="$(grep -oE '[0-9]+ sample setups from the Top 500' "$app_text" | head -n 1)"
 sig_count="$(printf '%s' "$sig_line" | grep -oE '^[0-9]+')"
 if [ -n "${sig_count:-}" ] && [ "$sig_count" -gt 0 ]; then
-  pass=$((pass + 1)); echo "PASS: Today's signals count is $sig_count (> 0)"
+  pass=$((pass + 1)); echo "PASS: Sample signals count is $sig_count (> 0)"
 else
-  fail=$((fail + 1)); echo "FAIL: Today's signals count is '${sig_count:-missing}' — Signals page is empty (zone regression?)"
+  fail=$((fail + 1)); echo "FAIL: Sample signals count is '${sig_count:-missing}' — Signals page is empty (zone regression?)"
 fi
 
 echo "RESULT: $pass passed, $fail failed."

@@ -23,7 +23,7 @@ function check(name, ok, extra = '') {
   await page.waitForTimeout(500);
 
   // --- Fix 1/1b/4: signal card — TradeLevels strip, short reason, badge not stretched
-  await page.click('.mobile-nav button:has-text("Today\'s Buy Signals")');
+  await page.click('.mobile-nav button:has-text("Sample Signals (Nov 25)")');
   await page.waitForTimeout(400);
   const card = await page.evaluate(() => {
     const strip = document.querySelector('.trade-levels');
@@ -50,7 +50,7 @@ function check(name, ok, extra = '') {
   check('TradeLevels strip fits at 390px (no overflow)', !card.stripOverflow);
 
   // --- Fix 3: Top 20 header order — Score before Price
-  await page.click('.mobile-nav button:has-text("Top 20 Buy")');
+  await page.click('.mobile-nav button:has-text("Top 20 Sample Screen")');
   await page.waitForTimeout(400);
   const order = await page.evaluate(() => {
     const ths = [...document.querySelectorAll('.table thead th')].slice(0, 5).map((t) => t.textContent.trim().replace(/\s+/g, ' '));
@@ -85,15 +85,15 @@ function check(name, ok, extra = '') {
   check('learn carousel step slides in (slide-next + animation)', slide && slide.cls.includes('slide-next') && slide.anim.includes('slide-in-right'), JSON.stringify(slide));
 
   // --- Fix 7: Recompute toast is honest
-  await page.click('.mobile-nav button:has-text("Today\'s Buy Signals")');
+  await page.click('.mobile-nav button:has-text("Sample Signals (Nov 25)")');
   await page.waitForTimeout(400);
-  await page.click('button:has-text("Recompute now")');
+  await page.click('button:has-text("Recompute from Nov 25 sample")');
   await page.waitForTimeout(300);
   const toast = await page.evaluate(() => {
     const t = document.querySelector('.toast-container .toast');
     return t ? t.textContent : null;
   });
-  check('Recompute toast names the bundled sample, not a daily refresh', toast && /bundled sample/.test(toast) && !/daily refresh/.test(toast), toast);
+  check('Recompute toast names the bundled sample, not a daily refresh', toast && /bundled .* sample only/.test(toast) && /no fresh or live data/.test(toast) && !/daily refresh/.test(toast), toast);
 
   // --- Fix 8: home signals bar shows values
   await page.click('.mobile-nav button:has-text("Home")');

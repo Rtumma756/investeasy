@@ -1,0 +1,222 @@
+# InvestEasy — Audit QA Report (Dec 22, 2026)
+
+Preview QA only. **No promotion, no merge.** Signals/paper only, never advice.
+Low Vercel burn: one Preview deployment, minimal probes.
+
+- Branch: `investeasy-audit-fix-20261222` (base `genie-gemini-4-live` @ `d0dda64`;
+  `main` is one commit behind that base — the Genie Gemini-4-Live commit)
+- Code commit deployed: `4d3679c72394e20e3c08d3f289466953461e46d1`
+  (this report is a later docs-only commit on the same branch)
+- Preview: https://investeasy-cn604crof-rtumma756.vercel.app
+  (deployment `dpl_MPHkKUHy3BaXYWgac1CKCkXfWzt9`, target: null = Preview, READY)
+- Production https://investeasy-sigma.vercel.app untouched (verified: still
+  serves the older title, no audit headers)
+
+## Scope checked first (before writing CSP)
+
+- Routes: `/` (static), `/api/genie-live-token` (GET + POST),
+  `/api/genie-tts` (POST). No other pages/APIs.
+- Voice: Gemini Live via `@google/genai` SDK → WebSocket to
+  `generativelanguage.googleapis.com`; mic capture AudioWorklet loaded from a
+  `blob:` URL (`lib/genie-live.ts`); TTS audio returned as base64 PCM and
+  played via AudioContext; browser SpeechRecognition/speechSynthesis fallback.
+- Other needs: inline theme script + Next inline bootstrap/flight scripts,
+  inline style props, `/market-bg.jpg` (self), blob: JSON config download,
+  localStorage paper portfolio. No external fonts/images/frames/form posts,
+  no auth cookies, no database.
+
+## Changes
+
+1. **Security headers, all routes** (`next.config.ts`): CSP (see below),
+   `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`,
+   `Referrer-Policy: strict-origin-when-cross-origin`,
+   `Permissions-Policy: camera=(), microphone=(self), geolocation=(), payment=(), usb=()`
+   (microphone kept for Genie Talk), COOP/CORP `same-origin`, HSTS.
+   `/api/*` additionally `Cache-Control: no-store`.
+   `poweredByHeader: false` (no `X-Powered-By`).
+   CSP: `default-src 'self'`; `script-src/style-src 'self' 'unsafe-inline'`
+   (Next inline scripts + theme script + style props; a nonce CSP would force
+   dynamic rendering/CPU on a static page — residual, below);
+   `connect-src 'self' https://generativelanguage.googleapis.com wss://generativelanguage.googleapis.com`;
+   `worker-src 'self' blob:` (AudioWorklet); `img/media/font-src` self+data/blob;
+   `object-src 'none'`, `base-uri/form-action 'self'`, `frame-ancestors 'none'`.
+2. **CSRF + body cap on both mutating APIs** (`lib/api-guard.ts`, used by both
+   POST routes — they spend free-tier Gemini quota): same-origin only
+   (Origin must match Host; `Sec-Fetch-Site: cross-site/same-site` refused;
+   opaque `Origin: null` refused; cross-site Referer refused), JSON-only
+   (415 otherwise — forces a CORS preflight cross-origin), streaming body cap
+   (token 1 KB, TTS 32 KB → 413). Error shapes unchanged in style
+   (`{error, reason}`); same-origin client behaviour unchanged.
+3. **Honest labels**: Beta badge + "Sample data as of Nov 25, 2026 — not live
+   quotes" now always visible in the topbar (was hidden below md), Beta in
+   sidebar/footer/title/metadata; home alert now says "Stale sample data …
+   every figure is frozen at that date". Fixed overclaims: "live FX rate" →
+   sample FX rate, robo "live signals" → sample signals (page + Genie answer),
+   signals "(latest daily refresh)"/recompute toast → bundled sample wording,
+   Genie Live tool description "live data/fresh numbers" → bundled sample.
+   Paper-only / not-advice labelling was already strong and is unchanged.
+4. **44px touch targets** (`app/globals.css`): `.btn/.btn-sm`, sidebar/mobile
+   nav, form controls/select/range, `details > summary`, carousel dots
+   (34→44), modal close (→44×44), Genie FAB/end/live-more. Inline text links
+   exempt. Previous mobile-only 40/34/32px values raised to 44.
+5. **Overflow guard**: `html, body { overflow-x: clip; max-width: 100% }`
+   (`clip` preserves sticky sidebar/topbar; wide tables already scroll inside
+   `.table-responsive`).
+6. **Zero logic diff**: `lib/engine.ts`, `lib/data.ts`, `lib/types.ts`
+   untouched — scoring, backtest, paper-trading, signals unchanged.
+   `lib/genie.ts`/`lib/genie-live.ts` diffs are label text only.
+
+## Evidence
+
+- `npm test` — 10/10 pass (`tests/audit-20261222.test.mjs`): guard
+  same-origin/cross-site/Sec-Fetch-Site/opaque-origin/Referer/415/413/at-cap,
+  header set + CSP voice allowances + `poweredByHeader: false`.
+- `npx tsc --noEmit` clean; `npm run build` clean (Next 16.4.6; `/` static,
+  both APIs dynamic).
+- Local production server probes: `/` 200 with full header set, no
+  `X-Powered-By`; API GET 200 `Cache-Control: no-store`; cross-site POST 403;
+  text/plain POST 415; oversized TTS body 413; same-origin token/TTS reach the
+  route (503 `not_configured` locally — no key on the VM); bad model 400
+  (allowlist intact); Beta/stale-sample/never-advice labels in rendered HTML.
+- Preview probes (minimal): `/` 200 with the same CSP/header set, labels
+  present ("InvestEasy Beta", "Stale sample data", "Paper-only",
+  "never advice"); `GET /api/genie-live-token` 200 `{"configured":true}`;
+  cross-site POST 403 `cross_site_request`. Same-origin TTS/token minting was
+  deliberately not exercised on the Preview to avoid spending free-tier quota;
+  that path is proven locally and by unit tests.
+
+## Residuals / not claimed
+
+- CSP keeps `'unsafe-inline'` for scripts/styles (static page; nonce CSP =
+  dynamic rendering + CPU). No `unsafe-eval`.
+- No rate limiting on the Genie APIs beyond same-origin + body cap + model
+  allowlist + upstream 429 handling; a same-origin abuser can still burn
+  free-tier quota (hard stop at 429, no charge — always-free holds).
+- Requests with no Origin/Sec-Fetch-Site/Referer (curl) are allowed by the
+  guard — browsers always send Origin on POST fetch, so the CSRF vector is
+  closed; this is not authentication.
+- Real-phone voice (mic, AudioWorklet under the new CSP, Gemini Live
+  websocket) not tested on a device in this round — CSP allowances were
+  derived from the code paths, and the Preview is the place to verify.
+  Independent tester verdict still owed before any promotion.
+- Sample data remains frozen at Nov 25, 2026 by design; "Today's Buy
+  Signals" is the feature name and is now qualified by the sample-date
+  labelling around it.
+- Touch/overflow verified by CSS rules + build, not by a device/browser
+  layout pass in this round.
+
+## Recommendation
+
+Independent tester pass on the Preview (phone 390px + desktop, Genie Talk
+voice under CSP, paper buy/sell, signals/backtest spot-checks vs production),
+then Rakesh's separate promotion approval. Do not promote on this report alone.
+
+---
+
+## Re-UAT fix round (Dec 22, 2026, later) — per-card stale badge / age / headings / recompute / spacing
+
+Preview only. **No promotion, no merge to main.** Production untouched.
+Low burn: one Preview deployment from the code push; this report update is a
+`[skip ci]` docs commit so it does not trigger a second Preview build.
+
+- Branch: `investeasy-audit-fix-20261222`
+- Code commit: `7d2da0560d664aa8f6ceb28226e875e16adddd51`
+  (on top of `84599f2` coherent zones + `e828546` Genie today scrub)
+- Preview: https://investeasy-1osfai8ay-rtumma756.vercel.app
+  (deployment `dpl_DcrEcTPrt3di1mbrNDbvHc7EL5XQ`, target: null = Preview,
+  git-triggered by the branch push, serving 200)
+- Production https://investeasy-sigma.vercel.app untouched (verified:
+  older title, zero `stale-badge` / "27 days old" / "Top 20 Sample Screen")
+
+### Fixes
+
+1. **Per-card stale badge**: new `StaleBadge` (`app/page.tsx`, 39 uses) on
+   every figure-bearing card/row — Home regime/paper/signals cards, each
+   signal card, each stock row (Top 20 + Top 500 + Supply zones), each
+   Power-Chain card, backtest loss-limit/price-path/carousel cards + each
+   strategy row, paper buy/GTT/basket/replay cards + position rows,
+   portfolio allocation/console cards + holding rows, calendar ANT card +
+   event rows, journal rows, each robo sleeve row, supply config/how-built
+   cards, rule-builder card, and buy/GTT/rule modals. Text e.g.
+   "Stale sample · Nov 25, 2026 · 27 days old · frozen, not live"
+   (compact row variant drops the tail).
+2. **Computed age**: `lib/sample-age.ts` — age computed from Nov 25, 2026
+   to the viewer's current calendar date (27 days on Dec 22, 2026), never
+   hardcoded (test asserts the literal is absent from the page). Shown in
+   topbar, sidebar foot, home banner, footer, every badge, Genie answers/
+   snapshot/tool output. Badge refreshes after mount so a static page
+   served days later corrects the build-date age. Wording: figures frozen
+   at that date, not live quotes.
+3. **Section headings/labels**: nav + headings scrubbed — "Top 20 Sample
+   Screen", "Top 500 Sample Ranking (not a buy list, never advice)",
+   "Supply & Demand (Sample)", "Power-Chain — sample chains (paper-only,
+   never advice)", "Backtesting … historical sample", "Paper Trading —
+   valued at stale sample prices", "Portfolio (sample-priced, never
+   advice)", "Sample Calendar / bundled sample events", "Robo Illustration
+   (Not Advice) — hypothetical sample allocation (not a recommendation)";
+   robo column "Sample tilt" → "Illustrated sample % (not advice)" and
+   engine robo reasons reworded to hypothetical-illustration text (numbers
+   unchanged); "live supply example"/"Live chain state" → sample wording;
+   Genie: "Top signals" → "Highest-scored sample setups (stale, never
+   advice)", robo tilt → hypothetical illustration, "now" prices → stale
+   sample prices, calendar "Upcoming" → bundled sample items, snapshot +
+   `getMarketSnapshot` tool text/output carry stale age + `frozenNotLive`/
+   `neverAdvice` (also fixed tool symbol hint NSE→US/CA sample). User-input
+   keywords (today/buy signal/robo mode) kept for matching only.
+4. **Recompute wording**: button "Recompute from Nov 25 sample"; toast
+   "Recomputed from the bundled Nov 25, 2026 sample only — no fresh or
+   live data was fetched"; section note + rule-builder/modal/Genie copy
+   state recompute re-runs rules on the bundled sample only, never a
+   fresh/live fetch.
+5. **Spacing**: `.stale-badge` wraps (`white-space: normal`,
+   `overflow-wrap: anywhere`, `max-width: 100%`), clear margins, compact
+   row variant capped in tables on mobile; topbar stale text flexes/wraps
+   and controls wrap below it at phone width; card headings wrap. Existing
+   `overflow-x: clip` guard + 44px touch targets unchanged (test-guarded).
+   Layout verified by CSS rules/tests + build in this round — a 390px
+   browser pass is part of re-UAT (below), not claimed here.
+
+Logic: scoring/signal/backtest/paper logic unchanged — `lib/engine.ts`
+diff is robo reason display text only, `lib/data.ts` diff is label text
+only. Security headers/CSP/CSRF/body caps untouched.
+
+### Evidence
+
+- `npm test` — 19/19 pass (10 audit + 4 signals + 5 new
+  `tests/stale-badge-20261222.test.mjs`: age computation incl. Dec 22 = 27
+  days, badge coverage count, heading/Genie scrub, recompute wording,
+  badge-spacing/overflow/44px CSS guards).
+- `npx tsc --noEmit` clean; `npm run build` clean (Next 16.4.6, `/` static).
+- Local server + Preview minimal probes: `/` 200; CSP + nosniff +
+  X-Frame-Options DENY + Referrer/Permissions/COOP/CORP/HSTS present, no
+  `X-Powered-By`; HTML contains Beta, Paper-only, "Stale sample",
+  "27 days old", "never advice", "Top 20 Sample Screen", stale-badge
+  markup. Same-origin Genie token/TTS not exercised on Preview (quota).
+- Production probe: older title, no new labels — untouched.
+
+### Residuals / not claimed
+
+- Real-phone/mic Genie Talk, 390px visual layout, and desktop layout not
+  browser-verified in this builder round — re-UAT/tester to confirm.
+- CSP `'unsafe-inline'` residual and Genie-API rate-limit residual from
+  the audit round unchanged.
+- Static HTML carries build-date age until hydration refreshes badges;
+  topbar/banner text is `suppressHydrationWarning` and corrects on
+  re-render — verify age after a hard reload in re-UAT.
+- Independent tester verdict still owed; this report does not claim
+  promotion-ready.
+
+### Re-UAT checks (browser)
+
+1. Preview URL above at 390px + desktop: no horizontal overflow/clipping,
+   badges wrap without crowding headings/buttons, 44px targets intact.
+2. Every view: each stock/signal/strategy/robo card and table row shows
+   its own "Stale sample · Nov 25, 2026 · N days old" badge; topbar shows
+   computed age + frozen/not-live + never advice; Beta/Paper-only visible.
+3. Headings/nav: no "Today's Buy"/"Top 20 Buy"/"New today"/live-today
+   wording; robo reads as hypothetical illustration, not a recommendation.
+4. Sample Signals → "Recompute from Nov 25 sample": toast + note say
+   bundled sample only, no fresh/live fetch; signals still non-zero.
+5. Genie Talk/text: ask "what should I buy today", "robo allocation",
+   "how fresh is the data" — answers state stale sample + age, never advice.
+6. Paper buy/sell + GTT modal show stale badge; production URL unchanged.
