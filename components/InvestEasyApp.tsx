@@ -12,6 +12,7 @@ import {
 import Genie from "./Genie";
 import StaleBadge from "./StaleBadge";
 import { RECOMPUTE_SAMPLE_NOTE, staleSampleBanner } from "../lib/sample-age";
+import { hashForView, parseHash } from "../lib/hash-route";
 import type { GenieContext } from "../lib/genie";
 import type { GttOrder, JournalEntry, Mode, Position, PowerChain, Stock } from "../lib/types";
 
@@ -538,8 +539,8 @@ type View =
 
 const NAV: Array<{ id: View; label: string }> = [
   { id: "home", label: "Home" },
-  { id: "top20", label: "Top 20 Sample Screen" },
-  { id: "top500", label: "Top 500 Sample Ranking" },
+  { id: "top20", label: "Top 20 Sample Screen (Nov 25)" },
+  { id: "top500", label: "Top 500 Sample Ranking (Nov 25)" },
   { id: "signals", label: "Sample Signals (Nov 25)" },
   { id: "supply", label: "Supply & Demand (Sample)" },
   { id: "chain", label: "Linkage & Power-Chain (Sample)" },
@@ -586,7 +587,7 @@ function antUnlockChart(): Array<{ d: string; v: number; label: string }> {
    the import above and this name. */
 export default function InvestEasyApp() {
   const [mounted, setMounted] = useState(false);
-  const [view, setView] = useState<View>("home");
+  const [view, setViewState] = useState<View>("home");
   const [mode, setMode] = useState<Mode>("personal");
   const [theme, setTheme] = useState<"auto" | "light" | "dark">("auto");
   const [toasts, setToasts] = useState<ToastMsg[]>([]);
@@ -634,6 +635,25 @@ export default function InvestEasyApp() {
   // where Back returns to.
   const [detailSymbol, setDetailSymbol] = useState<string | null>(null);
   const [detailFrom, setDetailFrom] = useState<View>("home");
+  // Hash deep links: every view is shareable/restorable (#top500, #signals,
+  // #stock/NVDA...). Nav updates the hash (pushState, no scroll jump);
+  // Back/forward + reload restore via hashchange/mount parse. Invalid
+  // hashes fall back to Home and are corrected in place.
+  function setView(v: View, symbol?: string) {
+    setViewState(v);
+    try { window.history.pushState(null, "", hashForView(v, symbol ?? detailSymbol)); } catch { /* SSR/no-op */ }
+  }
+  useEffect(() => {
+    const applyHash = () => {
+      const parsed = parseHash(window.location.hash);
+      if (!parsed.valid) window.history.replaceState(null, "", "#home");
+      if (parsed.view === "stock" && parsed.symbol) setDetailSymbol(parsed.symbol);
+      setViewState(parsed.view as View);
+    };
+    applyHash();
+    window.addEventListener("hashchange", applyHash);
+    return () => window.removeEventListener("hashchange", applyHash);
+  }, []);
   const [calKind, setCalKind] = useState("all");
   const [calImpact, setCalImpact] = useState("all");
   const [jSearch, setJSearch] = useState("");
@@ -775,7 +795,7 @@ export default function InvestEasyApp() {
   function openStock(symbol: string, from: View) {
     setDetailSymbol(symbol);
     setDetailFrom(from);
-    setView("stock");
+    setView("stock", symbol);
   }
 
   const heldSymbols = new Set(holdings.map((h) => h.symbol));
@@ -815,7 +835,7 @@ export default function InvestEasyApp() {
       : `Simulated: ${c.leader} failed in the simulation — the chain cancelled before any follower fired (paper). Sample chain state is unchanged; reset to return to it.` } : c;
   });
   const topSort = useSortable(filteredTop, "score", -1, {
-    rank: (s) => top20.indexOf(s) + 1,
+    rank: (s) => stocks.indexOf(s) + 1,
     symbol: (s) => s.symbol,
     price: (s) => s.price,
     score: (s) => s.score,
@@ -1063,7 +1083,7 @@ export default function InvestEasyApp() {
                       scrolling — Price was 3rd and Score was cut at the screen
                       edge (Dec 6 UI round). Same order in the Top 500 table. */}
                   <table className="table table-striped table-hover align-middle">
-                    <thead><tr><SortTh label="#" k="rank" sort={topSort} /><SortTh label="Stock" k="symbol" sort={topSort} /><SortTh label="Score" k="score" sort={topSort} /><SortTh label="Price" k="price" sort={topSort} /><th>Zone</th><SortTh label="RSI" k="rsi" sort={topSort} /><SortTh label="Trend" k="trend" sort={topSort} /><th>2-yr monthly</th><th></th></tr></thead>
+                    <thead><tr><SortTh label="Sample rank" k="rank" sort={topSort} /><SortTh label="Stock" k="symbol" sort={topSort} /><SortTh label="Score" k="score" sort={topSort} /><SortTh label="Price" k="price" sort={topSort} /><th>Zone</th><SortTh label="RSI" k="rsi" sort={topSort} /><SortTh label="Trend" k="trend" sort={topSort} /><th>2-yr monthly</th><th></th></tr></thead>
                     <tbody>
                       {topSort.sorted.map((s) => (
                         <tr key={s.symbol}>
@@ -1109,7 +1129,7 @@ export default function InvestEasyApp() {
                       the key number is visible at 390px (Dec 6 UI round). */}
                   <div className="table-responsive">
                     <table className="table table-striped table-hover align-middle">
-                      <thead><tr><SortTh label="#" k="rank" sort={top500Sort} /><SortTh label="Stock" k="symbol" sort={top500Sort} /><SortTh label="Score" k="score" sort={top500Sort} /><SortTh label="Price" k="price" sort={top500Sort} /><th>Zone</th><SortTh label="RSI" k="rsi" sort={top500Sort} /><SortTh label="Trend" k="trend" sort={top500Sort} /><th>2-yr monthly</th><th></th></tr></thead>
+                      <thead><tr><SortTh label="Sample rank" k="rank" sort={top500Sort} /><SortTh label="Stock" k="symbol" sort={top500Sort} /><SortTh label="Score" k="score" sort={top500Sort} /><SortTh label="Price" k="price" sort={top500Sort} /><th>Zone</th><SortTh label="RSI" k="rsi" sort={top500Sort} /><SortTh label="Trend" k="trend" sort={top500Sort} /><th>2-yr monthly</th><th></th></tr></thead>
                       <tbody>
                         {top500PageRows.map((s) => (
                           <tr key={s.symbol}>
@@ -1278,7 +1298,7 @@ export default function InvestEasyApp() {
               <p className="mb-2"><StaleBadge /></p>
               <p className="text-muted">
                 <span className="badge bg-light text-dark">{detailStock.sector} · {detailStock.country}</span>{" "}
-                Rank #{stocks.indexOf(detailStock) + 1} of 500 · Score {detailStock.score} · ${detailStock.price.toFixed(2)}{" "}
+                Sample rank #{stocks.indexOf(detailStock) + 1} of 500 (Nov 25 stale sample, not a buy list) · Score {detailStock.score} · ${detailStock.price.toFixed(2)}{" "}
                 <span className={detailStock.price >= detailStock.prevClose ? "text-success small text-nowrap" : "text-danger small text-nowrap"}>{detailStock.price >= detailStock.prevClose ? "▲" : "▼"} vs prev close</span>
               </p>
               <div className="row g-3">
