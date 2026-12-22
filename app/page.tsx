@@ -797,7 +797,7 @@ export default function Home() {
     <div className="app-shell">
       <aside className="app-sidebar no-print" aria-label="Main navigation">
         <div className="sidebar-brand">InvestEasy</div>
-        <p className="sidebar-tag small text-muted">Free stock-analysis tool · Paper-only</p>
+        <p className="sidebar-tag small text-muted">Beta · Free stock-analysis tool · Paper-only</p>
         <nav className="d-flex flex-column gap-1">
           {NAV.map((n) => (
             <button key={n.id} className={`sidebar-link ${view === n.id ? "active" : ""}`} onClick={() => setView(n.id)} aria-current={view === n.id ? "page" : undefined}>
@@ -807,7 +807,7 @@ export default function Home() {
         </nav>
         <div className="sidebar-foot small text-muted">
           <p className="mb-1">Paper account: <strong>${accountValue.toLocaleString("en-CA", { maximumFractionDigits: 0 })}</strong></p>
-          <p className="mb-0">Facilitator tool, not advice.</p>
+          <p className="mb-0">Facilitator tool, not advice. Sample data as of {DATA_AS_OF} — not live quotes.</p>
         </div>
       </aside>
 
@@ -815,8 +815,9 @@ export default function Home() {
         <header className="app-topbar no-print sticky-top">
           <div className="d-flex align-items-center gap-2 flex-wrap">
             <strong className="d-lg-none me-1">InvestEasy</strong>
-            <span className="badge bg-success d-none d-md-inline">Paper-only</span>
-            <span className="text-muted small d-none d-md-inline">Data as of {DATA_AS_OF}</span>
+            <span className="badge bg-warning text-dark">Beta</span>
+            <span className="badge bg-success">Paper-only</span>
+            <span className="text-muted small">Sample data as of {DATA_AS_OF} — not live quotes</span>
             <div className="ms-auto d-flex align-items-center gap-2">
               <button className="btn btn-sm btn-outline-secondary" onClick={cycleTheme} aria-label="Cycle colour theme" title="Cycle theme: Auto → Light → Dark">
                 Theme: {themeLabel}
@@ -864,7 +865,7 @@ export default function Home() {
               </div>
 
               <div className="alert alert-info small mb-0">
-                <strong>Data as of {DATA_AS_OF}.</strong> Sample data, not live quotes.
+                <strong>Data as of {DATA_AS_OF}.</strong> Stale sample data, not live quotes — every figure is frozen at that date.
                 <details className="mt-1">
                   <summary>Learn more</summary>
                   <span>Daily bars cover only ~62 trading days (~3 months, Aug 28 – Nov 25, 2026) because the free quote source serves that much. The 2-year validation runs on real monthly bars (Nov 2024 – Nov 2026) with weekly bars for walk-forward. Both ranges are stated wherever they are used. A deeper daily data source is still needed for a true 2-year daily test.</span>
@@ -972,9 +973,9 @@ export default function Home() {
             <section className="pt-3">
               <div className="d-flex justify-content-between align-items-center flex-wrap gap-2">
                 <h2 className="h4 mb-0">Today&apos;s Buy Signals</h2>
-                <button className="btn btn-primary btn-sm" onClick={() => { setRecomputedAt(new Date().toLocaleString("en-CA", { timeZone: "America/Toronto" }).replace(/\.$/, "")); pushToast("Signals recomputed from the latest daily refresh.", "info"); }}>Recompute now</button>
+                <button className="btn btn-primary btn-sm" onClick={() => { setRecomputedAt(new Date().toLocaleString("en-CA", { timeZone: "America/Toronto" }).replace(/\.$/, "")); pushToast(`Signals recomputed from the bundled sample data (as of ${DATA_AS_OF}).`, "info"); }}>Recompute now</button>
               </div>
-              <p className="text-muted">As of {DATA_AS_OF} (latest daily refresh){recomputedAt ? ` · recomputed ${recomputedAt}` : ""}. Score ≥ 45, and the long supply/demand setup must still pass on recompute. Signals only — no live orders.</p>
+              <p className="text-muted">As of {DATA_AS_OF} (bundled sample — not live quotes){recomputedAt ? ` · recomputed ${recomputedAt}` : ""}. Score ≥ 45, and the long supply/demand setup must still pass on recompute. Signals only — no live orders.</p>
               <div className="row g-2 mb-3">
                 <div className="col-md-6"><input className="form-control" type="search" placeholder="Search signals by symbol…" value={sigSearch} onChange={(e) => setSigSearch(e.target.value)} aria-label="Search buy signals" /></div>
                 <div className="col-md-6 d-flex align-items-center"><span className="small text-muted">{filteredSignals.length} of {signals.length} signals shown</span></div>
@@ -1397,7 +1398,7 @@ export default function Home() {
                 <h2 className="h4 mb-0">Portfolio — TFSA / RRSP / Non-registered / IRA</h2>
                 <button className="btn btn-sm btn-outline-secondary no-print" onClick={() => window.print()}>Print report</button>
               </div>
-              <p className="text-muted">CAD totals at the live FX rate {FX_CAD_PER_USD} CAD per USD. Your demo holdings are shown below; paper positions from the Paper Trading tab are included at the bottom. Click a column heading to sort.</p>
+              <p className="text-muted">CAD totals at the sample FX rate {FX_CAD_PER_USD} CAD per USD (bundled sample as of {DATA_AS_OF} — not a live rate). Your demo holdings are shown below; paper positions from the Paper Trading tab are included at the bottom. Click a column heading to sort.</p>
               <div className="card mb-3"><div className="card-body">
                 <h3 className="h6">Allocation by account</h3>
                 <Donut slices={pfByAccount} />
@@ -1517,7 +1518,7 @@ export default function Home() {
           {view === "robo" && (
             <section className="pt-3">
               <h2 className="h4">InvestEasy Robo — adaptive mode</h2>
-              <p className="text-muted">Fidelity Go + Wealthsimple hybrid. Unlike questionnaire robos with a fixed target, this one tilts allocation on live signals — and says why in plain language. {mode === "personal" ? "Personal mode: tilts reflect your own portfolio signals." : "Shared mode: tilts use the impersonal universe only."}</p>
+              <p className="text-muted">Fidelity Go + Wealthsimple hybrid. Unlike questionnaire robos with a fixed target, this one tilts allocation on the sample signals — and says why in plain language. {mode === "personal" ? "Personal mode: tilts reflect your own portfolio signals." : "Shared mode: tilts use the impersonal universe only."}</p>
               <div className="table-responsive"><table className="table table-striped table-hover align-middle">
                 <thead><tr><th>Sleeve</th><th>Base</th><th>Tilt now</th><th>Change</th><th>Why, in plain language</th></tr></thead>
                 <tbody>
@@ -1583,7 +1584,7 @@ export default function Home() {
           )}
 
           <footer className="mt-4 pt-3 border-top small text-muted">
-            <p className="mb-1">InvestEasy v1.0 — free now; freemium later (no billing in this build). Top 500 US+Canada · Supply &amp; demand · Power-Chain · Backtest · Paper trading ($100k virtual) · TFSA/RRSP.</p>
+            <p className="mb-1">InvestEasy v1.0 Beta — free now; freemium later (no billing in this build). Top 500 US+Canada · Supply &amp; demand · Power-Chain · Backtest · Paper trading ($100k virtual) · TFSA/RRSP.</p>
             <p className="mb-0">Signals only — not advice. Paper trading only; no live orders, ever.</p>
           </footer>
         </main>

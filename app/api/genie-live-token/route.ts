@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { readGuardedJsonBody } from "../../../lib/api-guard";
 
 /**
  * POST /api/genie-live-token — mint a short-lived ephemeral token for
@@ -56,13 +57,23 @@ function isoIn(minutes: number): string {
   return new Date(Date.now() + minutes * 60 * 1000).toISOString();
 }
 
+/** The only field is a model name — 1 KB is generous. */
+const MAX_BODY_BYTES = 1024;
+
 export async function POST(req: Request): Promise<NextResponse> {
+  // Same-origin + JSON-only + body cap: minting spends free-tier quota,
+  // so a cross-site page must not drive this from a visitor's browser.
+  const guarded = await readGuardedJsonBody(req, MAX_BODY_BYTES);
+  if (!guarded.ok) {
+    const { status, error, reason } = guarded.rejection;
+    return NextResponse.json({ error, reason }, { status });
+  }
   let model = LIVE_MODEL;
   try {
-    const body = (await req.json()) as { model?: unknown } | null;
+    const body = JSON.parse(guarded.text) as { model?: unknown } | null;
     if (body && typeof body.model === "string" && body.model) model = body.model;
   } catch {
-    /* no body — default to the primary model */
+    /* no/invalid body — default to the primary model */
   }
   if (!ALLOWED_LIVE_MODELS.has(model)) {
     return NextResponse.json(

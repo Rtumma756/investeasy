@@ -790,7 +790,7 @@ export class GenieLiveSession {
 export const MARKET_SNAPSHOT_TOOL: FunctionDeclaration = {
   name: "getMarketSnapshot",
   description:
-    "Get the latest InvestEasy market snapshot from the app's live data: market regime, top signals with entry/stop/target, best and worst sectors, the robo tilt, the paper-trading balance, and upcoming calendar items. Call this when the user asks about anything not already in the conversation context, or when you need fresh numbers. It costs nothing — it reads data already loaded in the app.",
+    "Get the InvestEasy market snapshot from the app's bundled sample data (as of Nov 25, 2026 — not live quotes): market regime, top signals with entry/stop/target, best and worst sectors, the robo tilt, the paper-trading balance, and upcoming calendar items. Call this when the user asks about anything not already in the conversation context, or when you need the current app numbers. It costs nothing — it reads data already loaded in the app.",
   parametersJsonSchema: {
     type: "object",
     properties: {

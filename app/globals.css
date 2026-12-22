@@ -3,6 +3,54 @@
   --bs-primary-rgb: 37, 99, 235;
 }
 
+/* Overflow guard (Dec 22, 2026 audit): nothing may push the page
+   sideways on a phone. `clip` (not `hidden`) so the sticky sidebar /
+   topbar keep working; wide tables scroll inside .table-responsive. */
+html, body {
+  overflow-x: clip;
+  max-width: 100%;
+}
+
+/* 44px minimum touch targets (Dec 22, 2026 audit) — every interactive
+   control, phone and desktop. Inline links inside sentences are exempt
+   (they are text, not controls); everything button-like is covered. */
+.btn, .btn-sm, .sidebar-link, .mobile-nav .btn,
+.form-control, .form-select, .form-range,
+details > summary, .genie-live-more, .genie-fab, .genie-end {
+  min-height: 44px;
+}
+.btn, .btn-sm {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+}
+.sidebar-link {
+  display: flex;
+  align-items: center;
+}
+details > summary {
+  display: flex;
+  align-items: center;
+}
+.genie-live-more {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 0.25rem;
+}
+.btn-close {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+}
+.carousel-dot {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+}
+
 /* Realistic photographic backdrop (background layer only — no layout, spacing
    or structure changes). A photographic over-the-shoulder shot of a person
    checking stock charts on a monitor. The global scrim is light so the photo
@@ -276,9 +324,9 @@ body, .card, .table, .btn, .nav-link, .sidebar-link, .form-control, .form-select
 }
 
 .carousel-dot {
-  width: 34px;
-  height: 34px;
-  min-width: 34px;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -323,11 +371,11 @@ body, .card, .table, .btn, .nav-link, .sidebar-link, .form-control, .form-select
     background-repeat: no-repeat;
   }
   .hero { border-radius: 0.75rem; }
-  .btn { min-height: 40px; }
-  .btn-sm { min-height: 34px; }
-  .sidebar-link, .mobile-nav .btn { min-height: 40px; }
+  .btn { min-height: 44px; }
+  .btn-sm { min-height: 44px; }
+  .sidebar-link, .mobile-nav .btn { min-height: 44px; }
   .table { font-size: 0.9rem; }
-  details summary { cursor: pointer; min-height: 32px; }
+  details summary { cursor: pointer; min-height: 44px; }
 }
 
 /* ---------------- Print ---------------- */

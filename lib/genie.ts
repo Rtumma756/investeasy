@@ -429,7 +429,7 @@ const INTENTS: Intent[] = [
     answer: (ctx) => {
       const lines = ctx.robo.map((s) => `${s.sleeve}: ${s.basePct}% → ${s.tiltPct}%. ${s.reason}`);
       return withDisclaimer(
-        `InvestEasy Robo tilts a fixed allocation on the live signals — it never buys anything itself, it just shows the tilt. The sleeves always sum to 100% (cash is the residual):\n${lines.join("\n")}\nRegime right now: ${ctx.regimeLabel}.`,
+        `InvestEasy Robo tilts a fixed allocation on the sample signals — it never buys anything itself, it just shows the tilt. The sleeves always sum to 100% (cash is the residual):\n${lines.join("\n")}\nRegime right now: ${ctx.regimeLabel}.`,
       );
     },
   },
@@ -577,10 +577,10 @@ export function buildLiveSnapshot(ctx: GenieContext): string {
 export function buildLiveSystemInstruction(snapshot: string): string {
   return [
     "You are Genie, the voice helper inside the InvestEasy app (US + Canadian stocks, dollars, TFSA/RRSP accounts). Reply in English only. Keep spoken replies short — one or two sentences where possible, plain numbers, no markdown, no lists unless asked.",
-    "Use ONLY the numbers in the live snapshot below, and numbers returned by the getMarketSnapshot tool. Never invent a price, score, entry, stop, target or percentage. If a number is missing or the data has not loaded, say so plainly instead of guessing. The data is a bundled sample as of Nov 25, 2026, not live quotes — say that if asked about freshness.",
+    "Use ONLY the numbers in the snapshot below, and numbers returned by the getMarketSnapshot tool. Never invent a price, score, entry, stop, target or percentage. If a number is missing or the data has not loaded, say so plainly instead of guessing. The data is a bundled sample as of Nov 25, 2026, not live quotes — say that if asked about freshness.",
     "These are screening signals, never investment advice and never a recommendation to buy or sell. Say that once in your first reply of the session, briefly. The app never places a live order — everything is paper trading with virtual money.",
     "If the user asks how to use a feature (Top 20 signals, Top 500 ranking, supply & demand, Power-Chain, backtesting, paper trading, GTT triggers, TFSA/RRSP, robo mode), explain the steps briefly. If asked why a stock is down, use only the day change, sector move and calendar items — the app has no news feed, so never invent a news reason.",
-    `Live snapshot (data as stated inside it):\n${snapshot}`,
+    `Snapshot (data as stated inside it):\n${snapshot}`,
   ].join("\n\n");
 }
 
