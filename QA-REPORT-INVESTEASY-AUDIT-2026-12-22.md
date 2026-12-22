@@ -459,3 +459,100 @@ is a `[skip ci]` docs commit (no second Preview build).
   40 signals decision unchanged.
 - Independent tester / parent re-UAT next. No promotion, main merge
   separate approval.
+
+---
+
+## Re-UAT logo scroll-top fix — brand home navigation (Dec 22, 2026, Preview only)
+
+Parent re-UAT defect on Preview `investeasy-a1epnt5cx`: from landing
+`/#free`, clicking the InvestEasy logo changed the URL to `/` but the
+viewport stayed on the Free section instead of the hero; Back restored
+`/#free`. Rakesh approved process/build/test locally Dec 22, 2026
+1:18 p.m. EST. Branch `investeasy-reconcile-main-20261222`, code commit
+`bed7a47`. Preview:
+https://investeasy-kvh06pj6r-rtumma756.vercel.app
+(deployment `dpl_8C1ffFsjFoV97pSkksB9bmgBcTuE`, target: null = Preview,
+READY, git-triggered by the branch push — the one code Preview for this
+round). Production https://investeasy-sigma.vercel.app untouched
+(probed: no landing-brand / brand-home markup). Main NOT merged; no
+promotion. This report update is a `[skip ci]` docs commit.
+
+### Root cause + app brand located
+
+Landing brand was a plain `<Link href="/">` with no scroll handler:
+same-page navigation removed the hash without scrolling. The app
+brand was not a control at all — sidebar `.sidebar-brand` div and
+mobile topbar `<strong>` text, neither clickable.
+
+### Fix — shared handler (`lib/brand-home.ts`)
+
+- `handleBrandHomeClick(event, homePath, onHome?)` shared by both
+  surfaces. Landing (`components/BrandHomeLink.tsx`, still
+  `href="/"`, label "InvestEasy", `aria-label="InvestEasy home"`):
+  when already on `/`, push the bare `/` as a new history entry only
+  when a hash/query is being cleared or the page is scrolled (so Back
+  restores the section/position, exactly as the plain Link behaved),
+  then scroll to the top instantly. Already bare at the top: no
+  duplicate entry (Back does not look dead). Modified clicks
+  (cmd/ctrl/shift/alt/middle) and other paths keep default navigation.
+- App: sidebar + mobile topbar brands are now home buttons
+  (`aria-label="InvestEasy home"`, 44px touch target, button chrome
+  reset in `app/globals.css`) routed through the same handler into
+  `setView("home")` — from another view it pushes `#home` (Back
+  returns to that view at its heading), already home it canonicalises
+  in place and scrolls to the top, no duplicate entry.
+- Untouched: landing anchors (`#features`/`#how-it-works`/`#free` +
+  scroll-padding), hash deep links (`/app#signals`/`#top20`/`#paper`,
+  `#stock/SYM`), sister links same-tab (zero `target="_blank"`),
+  labels/logic — Beta/paper-only/stale Nov 25, 2026 sample (computed
+  age, 27 days on Dec 22)/never advice, 19 sample setups, Genie
+  Talk-only, CSP/CSRF/body-cap guards.
+
+### Evidence
+
+- `npm test` 37/37 (30 prior + 7 new
+  `tests/brand-home-20261222.test.mjs`: `/#free` logo pushes `/` +
+  instant scroll-top, scrolled-no-hash, bare-at-top no duplicate,
+  modified-click/other-path default, app onHome routing, landing+app
+  wiring + 44px, anchors/deep-links/sister/labels intact).
+  `npx tsc --noEmit` clean; `npm run build` clean (`/` + `/app`
+  static); `bash tests/zones.sh` GREEN (19 setups).
+- Runtime probe `tests/nav-regression-probe.cjs` 28/28 vs local
+  production server (1280px + phone 390px, no page errors): all 16
+  prior nav checks still pass; landing Free anchor settled
+  (scrollY 1554) → logo → `/` scrollY 0 hero visible → Back →
+  `/#free` scrollY 1554, Free heading top 101px (exact restoration;
+  smooth-scroll animation settles ~1.6s) → Forward → hero top;
+  logo at top adds no duplicate (Back still reaches `#free`); app
+  brand Signals deep-scroll → `#home` top → Back → Signals top →
+  Forward → Home deep-scroll → brand → top, no duplicate (Back
+  reaches Signals); phone landing logo from `/#free` → hero top,
+  Back → `#free`; phone app brand from `#paper` → `#home` top.
+  Probe note: a same-document `goto('/#free')` entry saves a
+  mid-animation scroll position in headless Chromium, so the desktop
+  check uses the human Free-anchor path from the defect; the phone
+  check keeps the deep-link load.
+- Preview minimal probes: `GET /` 200, `GET /app` 200; CSP +
+  Permissions-Policy microphone=(self) + nosniff + X-Frame-Options
+  DENY present, no X-Powered-By; landing HTML carries
+  `aria-label="InvestEasy home"` + landing-brand, Beta/Paper-only/
+  never-advice/"27 days old"/sample-setups labels, IndiaInvest link,
+  zero `target="_blank"`; app HTML carries both brand buttons
+  (sidebar + mobile). Logo/Back behaviour proven locally above, not
+  re-probed on Preview (low burn). Same-origin Genie token/TTS not
+  exercised (free-tier quota).
+
+### Residuals / not claimed
+
+- Back/Forward scroll restoration on the landing animates (Bootstrap
+  smooth scroll, pre-existing) — it settles on the exact section, but
+  takes ~1–1.6s from a deep section; the logo scroll-to-top itself
+  is instant.
+- App brand goes to app Home (`#home`), not the landing page —
+  matching the in-app Home nav; flagged for parent/tester confirmation.
+- Real-phone/mic Genie Talk not verified this round; CSP
+  `'unsafe-inline'` + Genie-API rate-limit residuals unchanged; 19 vs
+  40 signals decision unchanged.
+- Independent tester / parent re-UAT next (logo from `/#free`, Back,
+  app brand desktop + phone). No promotion, main merge separate
+  approval. Paper-only, never advice.
