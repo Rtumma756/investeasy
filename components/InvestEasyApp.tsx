@@ -639,9 +639,39 @@ export default function InvestEasyApp() {
   // #stock/NVDA...). Nav updates the hash (pushState, no scroll jump);
   // Back/forward + reload restore via hashchange/mount parse. Invalid
   // hashes fall back to Home and are corrected in place.
+  // True only when the stock detail was opened by an in-app click, so its
+  // Back button can consume that history entry (history.back) instead of
+  // pushing a fresh one — pushing made browser Back loop back into the
+  // stock, so Back felt dead. Deep-linked stock views have no in-app
+  // entry to consume and fall back to setView(detailFrom).
+  const stockOpenedInAppRef = useRef(false);
   function setView(v: View, symbol?: string) {
     setViewState(v);
-    try { window.history.pushState(null, "", hashForView(v, symbol ?? detailSymbol)); } catch { /* SSR/no-op */ }
+    try {
+      const target = hashForView(v, symbol ?? detailSymbol);
+      const current = window.location.hash;
+      // Never push a duplicate entry for the view already showing (incl.
+      // plain /app == Home): each duplicate made one browser Back press
+      // appear dead, staying on the same view. Canonicalise in place.
+      if (target === current || (target === "#home" && current === "")) {
+        window.history.replaceState(null, "", target);
+      } else {
+        window.history.pushState(null, "", target);
+      }
+      // A view change starts at its heading, wherever the previous view
+      // was scrolled to (deep Top 500 scroll used to carry into Signals).
+      // behavior:"instant" — CSS smooth-scroll otherwise animates the
+      // reset over ~1s and the new view appears mid-scroll.
+      window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+    } catch { /* SSR/no-op */ }
+  }
+  function backFromStock() {
+    if (stockOpenedInAppRef.current) {
+      stockOpenedInAppRef.current = false;
+      window.history.back();
+    } else {
+      setView(detailFrom);
+    }
   }
   useEffect(() => {
     const applyHash = () => {
@@ -649,10 +679,22 @@ export default function InvestEasyApp() {
       if (!parsed.valid) window.history.replaceState(null, "", "#home");
       if (parsed.view === "stock" && parsed.symbol) setDetailSymbol(parsed.symbol);
       setViewState(parsed.view as View);
+      // Back/Forward/manual hash restore also lands on the view heading;
+      // a restored deep scroll position made Back look like it did
+      // nothing. (Landing-page anchors are a different page — unaffected.)
+      window.scrollTo({ top: 0, left: 0, behavior: "instant" });
     };
     applyHash();
     window.addEventListener("hashchange", applyHash);
-    return () => window.removeEventListener("hashchange", applyHash);
+    // The app owns scroll position per view (top on every view change);
+    // browser auto-restoration on Back/Forward overrode that and landed
+    // mid-page, making Back look dead. Hand it back on unmount so the
+    // landing page keeps normal anchor/Back scroll behaviour.
+    try { window.history.scrollRestoration = "manual"; } catch { /* older browser */ }
+    return () => {
+      window.removeEventListener("hashchange", applyHash);
+      try { window.history.scrollRestoration = "auto"; } catch { /* older browser */ }
+    };
   }, []);
   const [calKind, setCalKind] = useState("all");
   const [calImpact, setCalImpact] = useState("all");
@@ -795,6 +837,7 @@ export default function InvestEasyApp() {
   function openStock(symbol: string, from: View) {
     setDetailSymbol(symbol);
     setDetailFrom(from);
+    stockOpenedInAppRef.current = true;
     setView("stock", symbol);
   }
 
@@ -1010,7 +1053,7 @@ export default function InvestEasyApp() {
                 <h1 className="h2 mb-2">InvestEasy</h1>
                 <p className="lead mb-2">US &amp; Canada stocks, ranked — Top 20 sample screen + supply &amp; demand. Practise on paper, never advice.</p>
                 <p className="mb-2">Start with the Top 20 sample screen (Nov 25 snapshot — stale, paper-only, never advice).</p>
-                <p className="mb-3">NYSE, Nasdaq &amp; TSX — 500 stocks in the frozen sample. No Indian stocks here: those live in <a className="text-white fw-bold" href="https://indiainvest.vercel.app/" target="_blank" rel="noreferrer">IndiaInvest</a>. No strategy lab here either: that&apos;s <a className="text-white fw-bold" href="https://pilotfolio.vercel.app/" target="_blank" rel="noreferrer">Strategy Lab (Pilotfolio)</a>.</p>
+                <p className="mb-3">NYSE, Nasdaq &amp; TSX — 500 stocks in the frozen sample. No Indian stocks here: those live in <a className="text-white fw-bold" href="https://indiainvest.vercel.app/" rel="noreferrer">IndiaInvest</a>. No strategy lab here either: that&apos;s <a className="text-white fw-bold" href="https://pilotfolio.vercel.app/" rel="noreferrer">Strategy Lab (Pilotfolio)</a>.</p>
                 <button className="btn btn-light btn-lg px-4 fw-bold" onClick={() => setView("top20")}>Get started →</button>
                 <p className="small mt-3 mb-0 opacity-75">Signals only — not advice. Paper trading only; no live orders, ever.</p>
               </div>
@@ -1025,8 +1068,8 @@ export default function InvestEasyApp() {
               <h2 className="h6 text-muted mt-4 mb-2">Which app is which</h2>
               <div className="row g-3 mb-3">
                 <div className="col-md-4"><div className="card h-100 border-primary"><div className="card-body"><h3 className="h6">InvestEasy — you are here</h3><p className="text-muted small mb-0">US + Canada stocks. Signature: Top 20 sample screen + supply &amp; demand zones, Power-Chain triggers, $100k paper trading, TFSA/RRSP tracking.</p></div></div></div>
-                <div className="col-md-4"><div className="card h-100"><div className="card-body"><h3 className="h6">IndiaInvest — India only</h3><p className="text-muted small mb-2">NSE NIFTY 50/500 and BSE stocks, ranked signals, paper trading in ₹. No US or Canadian stocks.</p><a className="btn btn-sm btn-outline-secondary" href="https://indiainvest.vercel.app/" target="_blank" rel="noreferrer">Open IndiaInvest →</a></div></div></div>
-                <div className="col-md-4"><div className="card h-100"><div className="card-body"><h3 className="h6">Strategy Lab — strategies</h3><p className="text-muted small mb-2">Pilotfolio: six AI-model strategies, leaderboard, 2-year History Lab. For testing strategies, not picking single stocks.</p><a className="btn btn-sm btn-outline-secondary" href="https://pilotfolio.vercel.app/" target="_blank" rel="noreferrer">Open Strategy Lab →</a></div></div></div>
+                <div className="col-md-4"><div className="card h-100"><div className="card-body"><h3 className="h6">IndiaInvest — India only</h3><p className="text-muted small mb-2">NSE NIFTY 50/500 and BSE stocks, ranked signals, paper trading in ₹. No US or Canadian stocks.</p><a className="btn btn-sm btn-outline-secondary" href="https://indiainvest.vercel.app/" rel="noreferrer">Open IndiaInvest →</a></div></div></div>
+                <div className="col-md-4"><div className="card h-100"><div className="card-body"><h3 className="h6">Strategy Lab — strategies</h3><p className="text-muted small mb-2">Pilotfolio: six AI-model strategies, leaderboard, 2-year History Lab. For testing strategies, not picking single stocks.</p><a className="btn btn-sm btn-outline-secondary" href="https://pilotfolio.vercel.app/" rel="noreferrer">Open Strategy Lab →</a></div></div></div>
               </div>
 
               <h2 className="h6 text-muted mt-4 mb-2">At a glance</h2>
@@ -1064,7 +1107,7 @@ export default function InvestEasyApp() {
             <section className="pt-3">
               <h2 className="h4">Top 20 Sample Screen — US &amp; Canada, ranked from the Top 500 sample (not a buy list, never advice)</h2>
               <p className="mb-2"><StaleBadge /></p>
-              <p className="text-muted">The head of the US + Canada ranking — NYSE, Nasdaq &amp; TSX only. Indian stocks are not in this universe; they live in <a href="https://indiainvest.vercel.app/" target="_blank" rel="noreferrer">IndiaInvest</a>. Composite score = momentum 30% + value 20% + quality 20% + supply/demand setup 30%. {mode === "personal" ? "★ marks your holdings, ☆ your watchlist." : "Shared mode: holdings and watchlist are hidden."} Click a column heading to sort; click a symbol to open its detail view.</p>
+              <p className="text-muted">The head of the US + Canada ranking — NYSE, Nasdaq &amp; TSX only. Indian stocks are not in this universe; they live in <a href="https://indiainvest.vercel.app/" rel="noreferrer">IndiaInvest</a>. Composite score = momentum 30% + value 20% + quality 20% + supply/demand setup 30%. {mode === "personal" ? "★ marks your holdings, ☆ your watchlist." : "Shared mode: holdings and watchlist are hidden."} Click a column heading to sort; click a symbol to open its detail view.</p>
               <div className="row g-2 mb-3">
                 <div className="col-md-6"><input className="form-control" type="search" placeholder="Search symbol, name or sector…" value={topSearch} onChange={(e) => setTopSearch(e.target.value)} aria-label="Search the Top 20" /></div>
                 <div className="col-md-3">
@@ -1116,7 +1159,7 @@ export default function InvestEasyApp() {
             <section className="pt-3">
               <h2 className="h4">Top 500 Sample Ranking — the full US + Canada sample universe (not a buy list, never advice)</h2>
               <p className="mb-2"><StaleBadge /></p>
-              <p className="text-muted">All 500 US + Canada stocks in the frozen sample, ranked by the same composite score as the Top 20 (momentum 30% + value 20% + quality 20% + supply/demand setup 30%). No NSE/BSE names — India is covered by <a href="https://indiainvest.vercel.app/" target="_blank" rel="noreferrer">IndiaInvest</a>. Search finds any symbol — try AAPL. Click a column heading to sort; 50 rows per page. Click a symbol to open its detail view.</p>
+              <p className="text-muted">All 500 US + Canada stocks in the frozen sample, ranked by the same composite score as the Top 20 (momentum 30% + value 20% + quality 20% + supply/demand setup 30%). No NSE/BSE names — India is covered by <a href="https://indiainvest.vercel.app/" rel="noreferrer">IndiaInvest</a>. Search finds any symbol — try AAPL. Click a column heading to sort; 50 rows per page. Click a symbol to open its detail view.</p>
               <div className="row g-2 mb-3">
                 <div className="col-md-6"><input className="form-control" type="search" placeholder="Search symbol, name or sector…" value={top500Search} onChange={(e) => { setTop500Search(e.target.value); setTop500Page(0); }} aria-label="Search the Top 500" /></div>
                 <div className="col-md-6 d-flex align-items-center"><span className="small text-muted">{top500Sort.sorted.length} of 500 shown · Page {top500PageSafe + 1} of {top500PageCount}</span></div>
@@ -1293,7 +1336,7 @@ export default function InvestEasyApp() {
 
           {view === "stock" && detailStock && (
             <section className="pt-3">
-              <button className="btn btn-sm btn-outline-secondary mb-3" onClick={() => setView(detailFrom)}>← Back to {detailFromLabel}</button>
+              <button className="btn btn-sm btn-outline-secondary mb-3" onClick={backFromStock}>← Back to {detailFromLabel}</button>
               <h2 className="h4">{detailStock.symbol} — {detailStock.name} (Nov 25 sample, never advice)</h2>
               <p className="mb-2"><StaleBadge /></p>
               <p className="text-muted">

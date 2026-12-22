@@ -15,6 +15,14 @@ html, body {
   max-width: 100%;
 }
 
+/* Anchor offset (Dec 22 re-UAT): the landing nav and app topbar are
+   sticky (~61px tall), so a bare #features / #how-it-works / #free jump
+   parked the section heading underneath the bar. scroll-padding-top
+   keeps every anchor target clear of it. */
+html {
+  scroll-padding-top: 76px;
+}
+
 /* 44px minimum touch targets (Dec 22, 2026 audit) — every interactive
    control, phone and desktop. Inline links inside sentences are exempt
    (they are text, not controls); everything button-like is covered. */
