@@ -38,7 +38,7 @@ export default function Landing() {
 
       <main className="container">
         {/* Hero (W6 + Clario/Asset): headline + one-line value + dual CTA +
-            a sample dashboard card — computed from the bundled Dec 24, 2026 sample data (frozen, frozen, never advice). */}
+            a sample dashboard card — computed from the bundled Dec 24, 2026 sample data (frozen, never advice). */}
         <section className="landing-hero landing-anim" aria-labelledby="landing-title">
           <div className="row align-items-center g-4">
             <div className="col-lg-7">
@@ -57,7 +57,7 @@ export default function Landing() {
               {/* Asset-style dashboard visual: computed sample figures (stale). */}
               <div className="card landing-today shadow">
                 <div className="card-body">
-                  <p className="text-muted small mb-1">Sample snapshot — {`data as of ${DATA_AS_OF}`} (frozen, frozen)</p>
+                  <p className="text-muted small mb-1">Sample snapshot — {`data as of ${DATA_AS_OF}`} (frozen)</p>
                   <p className="mb-2"><StaleBadge /></p>
                   <p className="display-6 fw-bold mb-0">{signals.length}</p>
                   <p className="mb-2">sample setups from the Top 500 — not advice</p>

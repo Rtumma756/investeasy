@@ -751,11 +751,21 @@ export default function InvestEasyApp() {
       const raw = paperKey ? localStorage.getItem(paperKey) : null;
       if (raw) {
         const p = JSON.parse(raw);
-        if (typeof p.cash === "number") setCash(p.cash);
-        if (Array.isArray(p.positions)) setPositions(p.positions);
-        if (Array.isArray(p.gtts)) setGtts(p.gtts);
-        if (Array.isArray(p.journal)) setJournal(p.journal);
-        if (Array.isArray(p.watchlist)) setWatchlist(p.watchlist);
+        // Stored JSON is untrusted (2026-12-26): entry-level checks so
+        // a corrupted position/GTT/journal row cannot NaN the account
+        // value or crash a view. Well-typed entries load unchanged.
+        const fin = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
+        if (fin(p.cash)) setCash(p.cash);
+        if (Array.isArray(p.positions)) setPositions(p.positions.filter((x: Position) =>
+          !!x && typeof x.symbol === "string" && fin(x.shares) && fin(x.avgCost) &&
+          ["TFSA", "RRSP", "Non-registered", "IRA"].includes(x.account)));
+        if (Array.isArray(p.gtts)) setGtts(p.gtts.filter((g: GttOrder) =>
+          !!g && typeof g.symbol === "string" && fin(g.trigger) && fin(g.target) &&
+          fin(g.stop) && fin(g.shares) && typeof g.status === "string"));
+        if (Array.isArray(p.journal)) setJournal(p.journal.filter((j: JournalEntry) =>
+          !!j && typeof j.id === "string" && typeof j.symbol === "string" &&
+          typeof j.action === "string"));
+        if (Array.isArray(p.watchlist)) setWatchlist(p.watchlist.filter((x: unknown) => typeof x === "string"));
       }
       const themeKey = storageKey("investeasy-theme");
       const savedTheme = themeKey ? localStorage.getItem(themeKey) : null;
