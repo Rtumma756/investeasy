@@ -80,3 +80,9 @@ test("isolation: no storage call site uses a literal legacy key directly", () =>
     }
   }
 });
+
+test("isolation: client env reads stay literal so Next inlines the baked value", () => {
+  const src = readFileSync("lib/data-env.mjs", "utf8");
+  assert.ok(src.includes("process.env.NEXT_PUBLIC_DATA_ENV"));
+  assert.ok(src.includes("process.env.NODE_ENV"));
+});
