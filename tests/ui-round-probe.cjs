@@ -23,7 +23,7 @@ function check(name, ok, extra = '') {
   await page.waitForTimeout(500);
 
   // --- Fix 1/1b/4: signal card — TradeLevels strip, short reason, badge not stretched
-  await page.click('.mobile-nav button:has-text("Sample Signals (Nov 25)")');
+  await page.click('.mobile-nav button:has-text("Sample Signals (Dec 24)")');
   await page.waitForTimeout(400);
   const card = await page.evaluate(() => {
     const strip = document.querySelector('.trade-levels');
@@ -85,9 +85,9 @@ function check(name, ok, extra = '') {
   check('learn carousel step slides in (slide-next + animation)', slide && slide.cls.includes('slide-next') && slide.anim.includes('slide-in-right'), JSON.stringify(slide));
 
   // --- Fix 7: Recompute toast is honest
-  await page.click('.mobile-nav button:has-text("Sample Signals (Nov 25)")');
+  await page.click('.mobile-nav button:has-text("Sample Signals (Dec 24)")');
   await page.waitForTimeout(400);
-  await page.click('button:has-text("Recompute from Nov 25 sample")');
+  await page.click('button:has-text("Recompute from Dec 24 sample")');
   await page.waitForTimeout(300);
   const toast = await page.evaluate(() => {
     const t = document.querySelector('.toast-container .toast');
@@ -102,7 +102,7 @@ function check(name, ok, extra = '') {
     const bars = [...document.querySelectorAll('.progress-bar')].map((b) => ({ w: b.style.width, txt: b.textContent.trim() }));
     return bars;
   });
-  check('home signals bar segments carry their counts', bar.some((b) => b.txt === '18'), JSON.stringify(bar));
+  check('home signals bar segments carry their counts', bar.some((b) => b.txt === '8'), JSON.stringify(bar)); // 8 standalone of 9 on Dec 24, 2026 sample
 
   // --- Fix 2: outline buttons on photo background — contrast of the computed colour
   const contrast = await page.evaluate(() => {

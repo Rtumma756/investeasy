@@ -17,18 +17,18 @@ test("invalid hash falls back home, empty is home", () => {
 test("app wires hashchange + pushState, ranking labels stale-qualified", () => {
   assert.match(app, /addEventListener\("hashchange"/);
   assert.match(app, /history\.pushState/);
-  assert.match(app, /Top 500 Sample Ranking \(Nov 25\)/);
+  assert.match(app, /Top 500 Sample Ranking \(Dec 24\)/);
   assert.match(app, /Sample rank/);
   assert.doesNotMatch(app, /Top 20 Buy|Today's Buy Signals|New today/);
 });
 test("landing view-specific CTAs deep-link to their app view (re-UAT Dec 22)", () => {
   // Hero ranking card + closing CTA name the signals view; the 3 step
   // cards name Top 20 / Sample Signals / Paper. None may land on Home.
-  assert.match(landing, /<Link href="\/app#signals"[^>]*>See all sample signals \(Nov 25\)/);
+  assert.match(landing, /<Link href="\/app#signals"[^>]*>See all sample signals \(Dec 24\)/);
   assert.match(landing, /<Link href="\/app#top20"[^>]*>Top 20 Sample Screen/);
-  assert.match(landing, /<Link href="\/app#signals"[^>]*>Sample Signals \(Nov 25\)/);
+  assert.match(landing, /<Link href="\/app#signals"[^>]*>Sample Signals \(Dec 24\)/);
   assert.match(landing, /<Link href="\/app#paper"[^>]*>Paper trading/);
-  assert.match(landing, /<Link href="\/app#signals"[^>]*>See sample signals \(Nov 25\)/);
+  assert.match(landing, /<Link href="\/app#signals"[^>]*>See sample signals \(Dec 24\)/);
   // No view-specific label may point at plain /app (Home).
   assert.doesNotMatch(landing, /<Link href="\/app"[^>]*>(See all sample signals|Top 20 Sample Screen|Sample Signals|Paper trading|See sample signals)/);
   // Every landing hash target is a real hash view the app restores.
@@ -46,9 +46,9 @@ test("landing ranking card: leaders are not necessarily signal setups", () => {
   assert.match(landing, /Top of the sample ranking/);
   // Stale/Beta/paper/not-advice labels stay on the landing.
   assert.match(landing, /Beta/);
-  assert.match(landing, /Nov 25/);
+  assert.match(landing, /Dec 24/);
   assert.match(landing, /<StaleBadge/);
   assert.match(landing, /never advice/);
   assert.match(landing, /[Pp]aper-only/);
-  assert.doesNotMatch(landing, /27 days old/, "age must be computed, not hardcoded");
+  assert.doesNotMatch(landing, /1 day old/, "age must be computed, not hardcoded");
 });

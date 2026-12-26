@@ -21,7 +21,7 @@ test("zone distribution includes demand, mid and supply (not all mid)", () => {
   // and main's is the QUALITY-BAR-guarded one. Exact counts guard drift.
   const counts = { demand: 0, mid: 0, supply: 0 };
   for (const s of stocks) counts[s.zone]++;
-  assert.deepEqual(counts, { demand: 165, mid: 69, supply: 266 });
+  assert.deepEqual(counts, { demand: 170, mid: 74, supply: 256 }); // Dec 24, 2026 regenerated sample
 });
 
 test("zone bands are ordered and price sits in the named band", () => {
@@ -36,10 +36,10 @@ test("zone bands are ordered and price sits in the named band", () => {
 });
 
 test("sample-signal eligibility is non-zero with stop < entry < target", () => {
-  // Real engine (reconcile Dec 22): score>=45, demand zone, trend not
-  // down, BOS-confirmed, cap 40. QUALITY-BAR proven-good count is 19.
+  // Real engine: score>=45, demand zone, trend not down, BOS-confirmed,
+  // cap 40. Dec 24, 2026 regenerated synthetic sample yields 9 setups.
   const signals = todaysSignals(stocks, computeRegime(stocks).label);
-  assert.equal(signals.length, 19, "sample signals must be 19 (not 0/0)");
+  assert.equal(signals.length, 9, "sample signals must be 9 (not 0/0)");
   for (const s of signals) {
     assert.ok(s.stop < s.entry && s.entry < s.target, `${s.symbol} stop<entry<target`);
     assert.equal(s.rr, 2.5, `${s.symbol} R:R 2.5`);
@@ -48,7 +48,7 @@ test("sample-signal eligibility is non-zero with stop < entry < target", () => {
   assert.match(engine, /s\.score >= 45 && s\.zone === "demand" && s\.trend !== "down" && s\.bosConfirmed/);
 });
 
-test("advice/today labels removed; stale sample wording present", () => {
+test("advice/today labels removed; frozen sample wording present", () => {
   // Reconcile Dec 22: app lives in components/InvestEasyApp.tsx (/app),
   // landing in app/page.tsx (/). Both must carry the scrubbed labels.
   const page = readFileSync(new URL("../components/InvestEasyApp.tsx", import.meta.url), "utf8");
@@ -58,7 +58,7 @@ test("advice/today labels removed; stale sample wording present", () => {
     assert.ok(!page.includes(banned), `page must not contain ${banned}`);
   }
   assert.ok(!genie.includes("Today's Buy Signals"), "genie must not contain Today's Buy Signals");
-  assert.match(page, /Sample Signals \(Nov 25\)/);
+  assert.match(page, /Sample Signals \(Dec 24\)/);
   assert.match(page, /Top 20 Sample Screen/);
   assert.match(page, /Robo Illustration/);
   assert.match(page, /never advice/);

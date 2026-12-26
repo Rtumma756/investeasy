@@ -24,8 +24,9 @@
 // What it checks (per view): document width == viewport width (no page
 // overflow — tables scroll inside .table-responsive, which is intentional
 // and excluded), no element sticking out past the viewport, ZoneLadder
-// price badge fully inside its card on the stock detail view (XOM, a live
-// signal, and BA, whose price sits at 95.7% of its ladder — the edge case
+// price badge fully inside its card on the stock detail view (first sample
+// signal and first Top 20 stock — picked dynamically so a sample refresh
+// that changes the ranking cannot strand the audit on absent symbols
 // that used to stick out past the card at 390px).
 // What it does NOT check: the screenshots themselves — eyeball them for
 // truncated labels, wrapped pills and chart-label legibility (see
@@ -51,7 +52,7 @@ function findChrome() {
 }
 
 const VIEWS = [
-  'Home', 'Top 20 Sample Screen', 'Top 500 Sample Ranking', "Sample Signals (Nov 25)",
+  'Home', 'Top 20 Sample Screen', 'Top 500 Sample Ranking', "Sample Signals (Dec 24)",
   'Supply & Demand (Sample)', 'Linkage & Power-Chain (Sample)', 'Backtest & Time Machine (Sample)',
   'Paper Trading', 'Portfolio', 'Sample Calendar', 'Journal', 'Robo Illustration (Not Advice)',
   'Learn & Brokers',
@@ -180,13 +181,17 @@ async function measureBadge(page) {
       m.bad.forEach((b) => console.log('   STICKING: ' + b));
     }
 
-    // Stock detail: XOM from signals (live signal, mid-ladder) and BA from
-    // Top 20 (price at 95.7% of its ladder — the badge-clamp edge case).
-    for (const [from, sym] of [['signals', 'XOM'], ['top20', 'BA']]) {
+    // Stock detail: first sample signal and first Top 20 stock, picked
+    // dynamically (Dec 25, 2026 sample refresh changed the ranking; the
+    // old hardcoded XOM/BA were no longer on those lists).
+    for (const from of ['signals', 'top20']) {
+      let sym = from;
       try {
-        await page.locator(`${navSel}:has-text("${from === 'signals' ? "Sample Signals (Nov 25)" : 'Top 20 Sample Screen'}")`).first().click();
+        await page.locator(`${navSel}:has-text("${from === 'signals' ? "Sample Signals (Dec 24)" : 'Top 20 Sample Screen'}")`).first().click();
         await page.waitForTimeout(900);
-        await page.locator(`button[aria-label="View ${sym} details"]`).first().click();
+        const detailBtn = page.locator('button[aria-label^="View "][aria-label$=" details"]').first();
+        sym = ((await detailBtn.getAttribute('aria-label')) || '').replace(/^View | details$/g, '') || from;
+        await detailBtn.click();
         await page.waitForTimeout(900);
         const m = await measurePage(page);
         const b = await measureBadge(page);

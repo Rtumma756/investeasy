@@ -72,7 +72,7 @@ else
 fi
 
 # React leaves "<!-- -->" comment nodes between adjacent text fragments
-# ("17<!-- --> buy signals…", "Data as of <!-- -->Nov 25, 2026") and
+# ("17<!-- --> buy signals…", "Data as of <!-- -->Dec 24, 2026") and
 # escapes apostrophes ("Today&#x27;s signals"). Normalise a text copy so
 # the markers below match what the user actually reads, not the raw HTML.
 sed -e 's/<!-- -->//g' -e "s/&#x27;/'/g" -e 's/&amp;/\&/g' "$page" > "$text"
@@ -88,12 +88,12 @@ check "Hero CTA links to /app" grep -q 'href="/app"' "$page"
 check "Hero free note renders" has "Free — no account, no card, no paywall."
 check "Hero 3-step How it works renders" has "How it works — 3 steps"
 check "Hero disclaimer present" has "Signals only — never advice. Paper trading only; no live orders, ever."
-check "Hero stale-sample as-of disclosed (Nov 25, 2026)" has "Stale sample data as of Nov 25, 2026"
+check "Hero frozen-sample as-of disclosed (Dec 24, 2026)" has "sample data as of Dec 24, 2026"
 check "Hero sample-data disclosure present" has "not live quotes"
 
 # --- App markers (checked on /app) ---
 check "Top 20 Sample Screen renders" app_has "Top 20 Sample Screen"
-check "Sample signals section renders" app_has "Sample signals (Nov 25)"
+check "Sample signals section renders" app_has "Sample signals (Dec 24)"
 check "3-step How it works renders" app_has "How it works — 3 steps"
 check "Which app is which renders" app_has "Which app is which"
 check "US+Canada-only scope (no Indian stocks here)" app_has "No Indian stocks here"
@@ -101,9 +101,9 @@ check "Market regime renders" app_has "Market regime"
 check "Virtual \$100k paper account renders" app_has "Virtual \$100k start"
 
 # --- Data honesty (standing rule 4): all three disclosures must be present ---
-check "Stale-sample as-of disclosed (Nov 25, 2026)" app_has "Stale sample data as of Nov 25, 2026"
+check "Frozen-sample as-of disclosed (Dec 24, 2026)" app_has "sample data as of Dec 24, 2026"
 check "Sample-data disclosure present" app_has "not live quotes"
-check "Daily-bar limit disclosed (~62 trading days)" app_has "~62 trading days"
+check "Daily-bar limit disclosed (~62 weekday bars)" app_has "~62 weekday bars"
 
 # --- Dec 6 tiny-fix round: money figures + as-of spacing must not regress ---
 # A $ figure with exactly one decimal digit ("$322.3", "$151.2") is a

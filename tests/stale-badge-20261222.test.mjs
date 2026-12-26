@@ -22,20 +22,23 @@ const genie = readFileSync(new URL("../lib/genie.ts", import.meta.url), "utf8");
 const genieLive = readFileSync(new URL("../lib/genie-live.ts", import.meta.url), "utf8");
 const engine = readFileSync(new URL("../lib/engine.ts", import.meta.url), "utf8");
 
-test("sample age is computed from Nov 25, 2026 (27 days on Dec 22)", () => {
-  assert.equal(sampleAgeDays(new Date(2026, 11, 22)), 27);
-  assert.equal(sampleAgeLabel(new Date(2026, 11, 22)), "27 days old");
-  assert.equal(sampleAgeDays(new Date(2026, 10, 25)), 0);
-  assert.equal(sampleAgeLabel(new Date(2026, 10, 26)), "1 day old");
-  assert.equal(sampleAgeDays(new Date(2027, 0, 25)), 61);
+test("sample age is computed from Dec 24, 2026 (1 day on Dec 25, stale after a week)", () => {
+  assert.equal(sampleAgeDays(new Date(2026, 11, 25)), 1);
+  assert.equal(sampleAgeLabel(new Date(2026, 11, 25)), "1 day old");
+  assert.equal(sampleAgeDays(new Date(2026, 11, 24)), 0);
+  assert.equal(sampleAgeDays(new Date(2027, 0, 25)), 32);
   assert.equal(
-    staleSampleBadge(new Date(2026, 11, 22)),
-    "Stale sample · Nov 25, 2026 · 27 days old",
+    staleSampleBadge(new Date(2026, 11, 25)),
+    "Frozen sample · Dec 24, 2026 · 1 day old",
   );
-  assert.match(staleSampleBanner(new Date(2026, 11, 22)), /27 days old.*frozen.*not live quotes/);
+  assert.equal(
+    staleSampleBadge(new Date(2027, 0, 15)),
+    "Stale sample · Dec 24, 2026 · 22 days old",
+  );
+  assert.match(staleSampleBanner(new Date(2026, 11, 25)), /1 day old.*synthetic.*frozen.*not live quotes/);
   // Age must not be hardcoded in the UI source.
-  assert.ok(!page.includes("27 days old"), "page must compute age, not hardcode it");
-  assert.ok(!landing.includes("27 days old"), "landing must compute age, not hardcode it");
+  assert.ok(!page.includes("1 day old"), "page must compute age, not hardcode it");
+  assert.ok(!landing.includes("1 day old"), "landing must compute age, not hardcode it");
   assert.match(badge, /staleSampleBadge\(\)/);
   assert.match(page, /staleSampleBanner\(\)/);
   assert.match(landing, /staleSampleBanner\(\)/);
@@ -59,7 +62,7 @@ test("every figure card/row carries its own stale badge", () => {
   assert.ok(compact >= 8, `expected >=8 compact row badges, got ${compact}`);
 });
 
-test("section headings/nav scrubbed to stale-sample, never-advice wording", () => {
+test("section headings/nav scrubbed to frozen-sample, never-advice wording", () => {
   for (const banned of [
     "Top 20 Buy", "Today's Buy Signals", "New today", "Recompute now",
     "live supply example", "Live chain state", "Sample tilt</th>",
@@ -69,13 +72,13 @@ test("section headings/nav scrubbed to stale-sample, never-advice wording", () =
     assert.ok(!landing.includes(banned), `landing must not contain ${banned}`);
   }
   for (const required of [
-    "Top 20 Sample Screen", "Top 500 Sample Ranking", "Sample Signals (Nov 25)",
+    "Top 20 Sample Screen", "Top 500 Sample Ranking", "Sample Signals (Dec 24)",
     "Robo Illustration (Not Advice)", "never advice", "Paper-only", "Beta",
   ]) assert.ok(page.includes(required), `page missing ${required}`);
   for (const banned of ["Top signals:", "Robo tilt:", "Upcoming items on the app's calendar", "robo mode. What"]) {
     assert.ok(!genie.includes(banned), `genie must not contain ${banned}`);
   }
-  assert.match(genie, /Highest-scored sample setups \(stale, never advice\)/);
+  assert.match(genie, /Highest-scored sample setups \(frozen, never advice\)/);
   assert.match(genie, /staleSampleBadge\(\)/);
   assert.match(genie, /recomputeFetchesFreshData: false/);
   assert.ok(!genieLive.includes("top signals"), "tool description scrubbed");
@@ -85,9 +88,9 @@ test("section headings/nav scrubbed to stale-sample, never-advice wording", () =
 });
 
 test("recompute wording never implies fresh/live fetch", () => {
-  assert.match(RECOMPUTE_SAMPLE_NOTE, /bundled Nov 25, 2026 sample only/);
+  assert.match(RECOMPUTE_SAMPLE_NOTE, /bundled Dec 24, 2026 sample only/);
   assert.match(RECOMPUTE_SAMPLE_NOTE, /never fetches fresh or live data/);
-  assert.match(page, /Recompute from Nov 25 sample/);
+  assert.match(page, /Recompute from Dec 24 sample/);
   assert.match(page, /no fresh or live data was fetched/);
   assert.match(page, /RECOMPUTE_SAMPLE_NOTE/);
 });

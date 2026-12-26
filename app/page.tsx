@@ -38,14 +38,14 @@ export default function Landing() {
 
       <main className="container">
         {/* Hero (W6 + Clario/Asset): headline + one-line value + dual CTA +
-            a sample dashboard card — computed from the bundled Nov 25, 2026 sample data (stale, frozen, never advice). */}
+            a sample dashboard card — computed from the bundled Dec 24, 2026 sample data (frozen, frozen, never advice). */}
         <section className="landing-hero landing-anim" aria-labelledby="landing-title">
           <div className="row align-items-center g-4">
             <div className="col-lg-7">
-              <p className="landing-pill mb-3">Beta · Free · US + Canada · Paper-only · Nov 25 sample</p>
+              <p className="landing-pill mb-3">Beta · Free · US + Canada · Paper-only · Dec 24 sample</p>
               <h1 id="landing-title" className="display-5 fw-bold mb-3">US &amp; Canada stocks, ranked.</h1>
               <p className="lead mb-4">
-                {`Sample signals from the frozen Nov 25, 2026 snapshot, with the rule behind each one — entry, stop, target — ranked from the Top 500 sample. Practise on a virtual $${cash}. Stale sample, paper-only, never advice, never a live order.`}
+                {`Sample signals from the frozen Dec 24, 2026 snapshot, with the rule behind each one — entry, stop, target — ranked from the Top 500 sample. Practise on a virtual $${cash}. Frozen sample, paper-only, never advice, never a live order.`}
               </p>
               <div className="d-flex flex-wrap gap-2">
                 <Link href="/app" className="btn btn-light btn-lg px-4 fw-bold">Launch app →</Link>
@@ -57,7 +57,7 @@ export default function Landing() {
               {/* Asset-style dashboard visual: computed sample figures (stale). */}
               <div className="card landing-today shadow">
                 <div className="card-body">
-                  <p className="text-muted small mb-1">Sample snapshot — {`data as of ${DATA_AS_OF}`} (stale, frozen)</p>
+                  <p className="text-muted small mb-1">Sample snapshot — {`data as of ${DATA_AS_OF}`} (frozen, frozen)</p>
                   <p className="mb-2"><StaleBadge /></p>
                   <p className="display-6 fw-bold mb-0">{signals.length}</p>
                   <p className="mb-2">sample setups from the Top 500 — not advice</p>
@@ -72,7 +72,7 @@ export default function Landing() {
                       </li>
                     ))}
                   </ul>
-                  <Link href="/app#signals" className="btn btn-primary btn-sm w-100 mt-3">See all sample signals (Nov 25) →</Link>
+                  <Link href="/app#signals" className="btn btn-primary btn-sm w-100 mt-3">See all sample signals (Dec 24) →</Link>
                 </div>
               </div>
             </div>
@@ -83,7 +83,7 @@ export default function Landing() {
         <section className="landing-anim my-4" style={{ animationDelay: "0.08s" }} aria-label="At a glance">
           <div className="row g-3">
             <div className="col-6 col-lg-3"><div className="card landing-stat h-100"><div className="card-body"><p className="display-6 fw-bold mb-0">{stocks.length}</p><p className="text-muted small mb-0">US + Canada stocks in the sample ranking</p></div></div></div>
-            <div className="col-6 col-lg-3"><div className="card landing-stat h-100"><div className="card-body"><p className="display-6 fw-bold mb-0">{signals.length}</p><p className="text-muted small mb-0">sample setups (Nov 25, stale)</p></div></div></div>
+            <div className="col-6 col-lg-3"><div className="card landing-stat h-100"><div className="card-body"><p className="display-6 fw-bold mb-0">{signals.length}</p><p className="text-muted small mb-0">sample setups (Dec 24, frozen)</p></div></div></div>
             <div className="col-6 col-lg-3"><div className="card landing-stat h-100"><div className="card-body"><p className="display-6 fw-bold mb-0">20</p><p className="text-muted small mb-0">Top 20 Sample Screen, ranked by one score</p></div></div></div>
             <div className="col-6 col-lg-3"><div className="card landing-stat h-100"><div className="card-body"><p className="display-6 fw-bold mb-0">${cash}</p><p className="text-muted small mb-0">virtual paper account — no real money</p></div></div></div>
           </div>
@@ -129,7 +129,7 @@ export default function Landing() {
           <p className="text-muted mb-3">Three moves, then judge the idea on its paper record.</p>
           <div className="row g-3">
             <div className="col-md-4"><div className="card card-lift h-100"><div className="card-body"><p className="landing-step-num mb-1">1</p><h3 className="h6">See the Top 20 Sample Screen</h3><p className="text-muted small mb-3">The head of the US + Canada Top 500 sample, ranked by one composite score — not a buy list.</p><Link href="/app#top20" className="btn btn-sm btn-primary">Top 20 Sample Screen →</Link></div></div></div>
-            <div className="col-md-4"><div className="card card-lift h-100"><div className="card-body"><p className="landing-step-num mb-1">2</p><h3 className="h6">Check the sample setup</h3><p className="text-muted small mb-3">{`Demand zone, break of structure, entry / stop / target at R:R ${rr}:1 — the rule basis is shown.`}</p><Link href="/app#signals" className="btn btn-sm btn-primary">Sample Signals (Nov 25) →</Link></div></div></div>
+            <div className="col-md-4"><div className="card card-lift h-100"><div className="card-body"><p className="landing-step-num mb-1">2</p><h3 className="h6">Check the sample setup</h3><p className="text-muted small mb-3">{`Demand zone, break of structure, entry / stop / target at R:R ${rr}:1 — the rule basis is shown.`}</p><Link href="/app#signals" className="btn btn-sm btn-primary">Sample Signals (Dec 24) →</Link></div></div></div>
             <div className="col-md-4"><div className="card card-lift h-100"><div className="card-body"><p className="landing-step-num mb-1">3</p><h3 className="h6">Practise it — paper only</h3><p className="text-muted small mb-3">{`Virtual $${cash}. No broker, no live order, ever. Judge the idea on its paper record.`}</p><Link href="/app#paper" className="btn btn-sm btn-success">Paper trading →</Link></div></div></div>
           </div>
         </section>
@@ -141,7 +141,7 @@ export default function Landing() {
             <div className="card-body text-center py-4">
               <h2 id="free-title" className="h3 mb-2">Free — no account, no card, no paywall.</h2>
               <p className="text-muted mb-3">Free now. A future freemium step is a decision for later — nothing here asks you to pay.</p>
-              <p className="small mb-0">Signals only — never advice. Paper trading only; no live orders, ever. Beta: figures are the stale Nov 25, 2026 sample.</p>
+              <p className="small mb-0">Signals only — never advice. Paper trading only; no live orders, ever. Beta: figures are the frozen Dec 24, 2026 sample.</p>
             </div>
           </div>
         </section>
@@ -151,7 +151,7 @@ export default function Landing() {
           <h2 id="which-title" className="h3 mb-1">Which app is which</h2>
           <p className="text-muted mb-3">Three apps, three jobs — never confused.</p>
           <div className="row g-3">
-            <div className="col-md-4"><div className="card h-100 border-primary"><div className="card-body"><h3 className="h6">InvestEasy — you are here</h3><p className="text-muted small mb-0">US + Canada stocks. Top 20 sample screen + supply &amp; demand zones, Power-Chain triggers, $100k paper trading, TFSA/RRSP tracking. Beta, stale Nov 25 sample, never advice.</p></div></div></div>
+            <div className="col-md-4"><div className="card h-100 border-primary"><div className="card-body"><h3 className="h6">InvestEasy — you are here</h3><p className="text-muted small mb-0">US + Canada stocks. Top 20 sample screen + supply &amp; demand zones, Power-Chain triggers, $100k paper trading, TFSA/RRSP tracking. Beta, frozen Dec 24 sample, never advice.</p></div></div></div>
             <div className="col-md-4"><div className="card h-100"><div className="card-body"><h3 className="h6">IndiaInvest — India only</h3><p className="text-muted small mb-2">NSE NIFTY 50/500 and BSE stocks, ranked signals, paper trading in ₹. No US or Canadian stocks.</p><a className="btn btn-sm btn-outline-secondary" href="https://indiainvest.vercel.app/" rel="noreferrer">Open IndiaInvest →</a></div></div></div>
             <div className="col-md-4"><div className="card h-100"><div className="card-body"><h3 className="h6">Strategy Lab — strategies</h3><p className="text-muted small mb-2">Pilotfolio: six AI-model strategies, leaderboard, 2-year History Lab. For testing strategies, not picking single stocks.</p><a className="btn btn-sm btn-outline-secondary" href="https://pilotfolio.vercel.app/" rel="noreferrer">Open Strategy Lab →</a></div></div></div>
           </div>
@@ -161,21 +161,21 @@ export default function Landing() {
         <section className="landing-anim my-4" style={{ animationDelay: "0.28s" }}>
           <div className="alert alert-info small mb-0">
             <strong suppressHydrationWarning>{staleSampleBanner()}.</strong> Beta — signals/paper only, never advice.
-            <span> Daily bars cover only ~62 trading days (~3 months, Aug 28 – Nov 25, 2026) because the free quote source serves that much. The 2-year validation runs on bundled monthly sample bars (Nov 2024 – Nov 2026).</span>
+            <span> Daily bars cover only ~62 weekday bars (~3 months, Sep 30 – Dec 24, 2026; synthetic, holidays not modelled). The 2-year validation runs on bundled synthetic monthly bars (Dec 2024 – Dec 2026).</span>
           </div>
         </section>
 
         {/* Closing CTA (W6) + minimal footer. */}
         <section className="landing-anim text-center my-5" style={{ animationDelay: "0.32s" }}>
-          <h2 className="h3 mb-2">See the Nov 25 sample signals.</h2>
+          <h2 className="h3 mb-2">See the Dec 24 sample signals.</h2>
           <p className="text-muted mb-3">Ranked, with the rule behind each one. Beta, free, paper-only, never advice.</p>
-          <Link href="/app#signals" className="btn btn-primary btn-lg px-5 fw-bold">See sample signals (Nov 25) →</Link>
+          <Link href="/app#signals" className="btn btn-primary btn-lg px-5 fw-bold">See sample signals (Dec 24) →</Link>
         </section>
       </main>
 
       <footer className="landing-footer">
         <div className="container py-3 d-flex flex-wrap gap-2 justify-content-between">
-          <span className="small text-muted">InvestEasy Beta — US + Canada stock analysis on the stale Nov 25, 2026 sample. Signals only, never advice. Paper-only.</span>
+          <span className="small text-muted">InvestEasy Beta — US + Canada stock analysis on the frozen Dec 24, 2026 sample. Signals only, never advice. Paper-only.</span>
           <Link href="/app" className="small">Open app →</Link>
         </div>
       </footer>

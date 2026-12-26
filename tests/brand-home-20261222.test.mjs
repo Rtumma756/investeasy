@@ -104,7 +104,7 @@ test("anchors, deep links, sister links and labels are untouched", () => {
     assert.ok(landing.includes(`href="${href}"`), `deep link ${href}`);
   }
   assert.doesNotMatch(landing + app, /target="_blank"/, "sister links stay same-tab");
-  for (const label of ["Beta", "Paper-only", "never advice", "Nov 25"]) {
+  for (const label of ["Beta", "Paper-only", "never advice", "Dec 24"]) {
     assert.ok(landing.includes(label), `landing label ${label}`);
     assert.ok(app.includes(label), `app label ${label}`);
   }

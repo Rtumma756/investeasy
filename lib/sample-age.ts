@@ -1,11 +1,15 @@
 /** Stale-sample age helpers (Dec 22, 2026 UAT fix round).
- * The bundled sample is frozen at Nov 25, 2026. Age is always computed
+ * The bundled synthetic sample was regenerated for Dec 24, 2026 (the last
+ * trading day before the Dec 25 holiday). Age is always computed
  * from that date to the current calendar date — never hardcoded — so
  * badges/banners stay truthful as time passes. Display only; no
  * scoring/signal/paper logic reads these values. */
 
-export const SAMPLE_DATE_ISO = "2026-11-25";
-export const SAMPLE_DATE_LABEL = "Nov 25, 2026";
+export const SAMPLE_DATE_ISO = "2026-12-24";
+export const SAMPLE_DATE_LABEL = "Dec 24, 2026";
+export const SAMPLE_DATE_SHORT = "Dec 24";
+/** Sample is called stale only once it is more than a week old. */
+export const STALE_AFTER_DAYS = 7;
 
 /** Whole calendar days from the sample date to `now` (local calendar
  * date of `now`, so the count flips at the viewer's midnight).
@@ -25,14 +29,16 @@ export function sampleAgeLabel(now: Date = new Date()): string {
   return `${days} days old`;
 }
 
-/** Per-card badge text, e.g. "Stale sample · Nov 25, 2026 · 27 days old". */
+/** Per-card badge text, e.g. "Frozen sample · Dec 24, 2026 · 1 day old" (Stale once >7 days old). */
 export function staleSampleBadge(now: Date = new Date()): string {
-  return `Stale sample · ${SAMPLE_DATE_LABEL} · ${sampleAgeLabel(now)}`;
+  const kind = sampleAgeDays(now) > STALE_AFTER_DAYS ? "Stale sample" : "Frozen sample";
+  return `${kind} · ${SAMPLE_DATE_LABEL} · ${sampleAgeLabel(now)}`;
 }
 
 /** Longer banner/topbar wording: frozen figures, never live quotes. */
 export function staleSampleBanner(now: Date = new Date()): string {
-  return `Stale sample data as of ${SAMPLE_DATE_LABEL} (${sampleAgeLabel(now)}) — figures are frozen at that date, not live quotes`;
+  const kind = sampleAgeDays(now) > STALE_AFTER_DAYS ? "Stale sample" : "Frozen sample";
+  return `${kind} data as of ${SAMPLE_DATE_LABEL} (${sampleAgeLabel(now)}) — synthetic figures regenerated for that date, frozen, not live quotes`;
 }
 
 /** Recompute copy: always the bundled sample, never a fresh/live fetch. */

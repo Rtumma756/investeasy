@@ -7,7 +7,7 @@ import { storageKey } from "../lib/data-env.mjs";
 export const metadata: Metadata = {
   title: "InvestEasy Beta — US & Canada Stock Analysis (Paper Trading)",
   description:
-    "Free personal stock-analysis tool for US + Canadian stocks: Top 20 sample screen, supply & demand zones, Power-Chain linked triggers, backtesting, paper trading. India-only investing lives in IndiaInvest; strategy backtests live in Strategy Lab (Pilotfolio). A facilitator tool — signals only, never advice, paper-only. Beta: bundled sample data as of Nov 25, 2026, not live quotes.",
+    "Free personal stock-analysis tool for US + Canadian stocks: Top 20 sample screen, supply & demand zones, Power-Chain linked triggers, backtesting, paper trading. India-only investing lives in IndiaInvest; strategy backtests live in Strategy Lab (Pilotfolio). A facilitator tool — signals only, never advice, paper-only. Beta: bundled synthetic sample data as of Dec 24, 2026, not live quotes.",
 };
 
 // Isolation: theme key namespaced per data environment (production keeps

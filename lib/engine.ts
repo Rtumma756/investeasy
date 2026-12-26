@@ -28,7 +28,7 @@ export function computeRegime(stocks: Stock[]): { label: string; detail: string 
   return { label, detail: `${Math.round(breadth * 100)}% of the universe is in an uptrend; average score ${avgScore.toFixed(0)}. Standard sizing; require BOS confirmation.` };
 }
 
-/** Sample signals (bundled Nov 25, 2026 snapshot — stale, not live, never advice):
+/** Sample signals (bundled Dec 24, 2026 synthetic snapshot — frozen, not live, never advice):
  * score >= 45 AND in a BOS-confirmed demand zone, trend not down.
  * Zones come from each stock's own daily bars (see deriveZones in data.ts);
  * the BOS gate is the app's own requirement (bosRequired; the Mixed / choppy
@@ -54,7 +54,7 @@ export function todaysSignals(stocks: Stock[], regimeLabel: string): Signal[] {
           : "No chain link — standalone supply/demand setup.";
       const caution =
         s.symbol === "ANT"
-          ? "ANT lock-up unlock Dec 15, 2026 (303M shares) — supply risk into the date; size down."
+          ? "Next ANT lock-up unlock Jan 5, 2027 (303M shares) — supply risk into the date; size down."
           : s.rsi > 70
             ? `RSI ${s.rsi} — extended; wait for a pullback into the demand zone rather than chasing.`
             : s.beta > 1.4
@@ -82,12 +82,12 @@ export function todaysSignals(stocks: Stock[], regimeLabel: string): Signal[] {
            there too. */
         reason: `${s.symbol} is in a demand zone after a break of structure, with a composite score of ${s.score}/100 (momentum ${s.momentum}, S&D setup ${s.sdSetup}).`,
         caution,
-        isNewToday: i % 3 === 0, // sample-snapshot flag only; UI labels it "In Nov 25 sample", never "today"
+        isNewToday: i % 3 === 0, // sample-snapshot flag only; UI labels it "In Dec 24 sample", never "today"
       };
     });
 }
 
-/** Backtest one strategy on one stock using its monthly bars (Nov 2024 – Nov 2026). */
+/** Backtest one strategy on one stock using its monthly bars (Dec 2024 – Dec 2026). */
 export function backtestStrategy(strategy: string, symbol: string, endPrice: number): BacktestResult {
   return backtestOnBars(strategy, symbol, monthlyBars(symbol, endPrice), "");
 }
@@ -154,7 +154,7 @@ function backtestOnBars(strategy: string, symbol: string, bars: Bar[], seedTag: 
   };
 }
 
-/** Walk-forward: tune on year 1 (Nov 2024–Oct 2025), test untouched year 2 (Nov 2025–Nov 2026).
+/** Walk-forward: tune on year 1 (Dec 2024–Nov 2025), test untouched year 2 (Dec 2025–Dec 2026).
  * Each year is simulated independently over its own monthly bars, so the two
  * years report genuinely different figures where the data differs.
  * flagReason separates the two failure modes: "negative" (the untouched year
@@ -163,8 +163,8 @@ export function walkForward(strategy: string, symbol: string, endPrice: number):
   inSample: BacktestResult; outSample: BacktestResult; decayPct: number; flagged: boolean; flagReason: "none" | "decay" | "negative";
 } {
   const bars = monthlyBars(symbol, endPrice);
-  const year1 = bars.slice(0, 12); // Nov 2024 – Oct 2025
-  const year2 = bars.slice(12); // Nov 2025 – Nov 2026
+  const year1 = bars.slice(0, 12); // Dec 2024 – Nov 2025
+  const year2 = bars.slice(12); // Dec 2025 – Dec 2026
   const inSample = backtestOnBars(strategy, symbol, year1, ":y1");
   const outSample = backtestOnBars(strategy, symbol, year2, ":y2");
   const decayPct = Math.round((inSample.expectancyR - outSample.expectancyR) * 100) / 100;
@@ -176,7 +176,7 @@ export function walkForward(strategy: string, symbol: string, endPrice: number):
 /**
  * Time machine: pick a past date, predict using ONLY data up to that date,
  * then validate against what actually happened 1/3/6 months later.
- * Pre-loaded worked example: 6 months ago (May 2026) on NVDA.
+ * Pre-loaded worked example: 6 months ago (Jun 2026) on NVDA.
  */
 export function timeMachine(symbol: string, asOfDate: string, endPrice: number): {
   asOf: string; prediction: string; predictedMovePct: number;
@@ -271,10 +271,10 @@ export function powerChains(stocks: Stock[]): PowerChain[] {
       leader: "NVDA",
       followers: ["XOM", "NEE"],
       status: "confirmed",
-      reason: `NVDA ${px(nvda)} in a demand zone (${dz(nvda)}, score ${nvda.score}/100). XOM confirmed on its own setup — it is a Nov 25 sample signal (stale, not advice); NEE is armed and waiting.`,
+      reason: `Demo scenario (confirmed): NVDA ${px(nvda)}, ${zw(nvda)} (demand zone ${dz(nvda)}, score ${nvda.score}/100). XOM ${px(xom)}, ${zw(xom)}; NEE ${px(nee)}, ${zw(nee)} — Dec 24 frozen sample, paper-only, never advice.`,
       steps: [
-        { name: "Leader confirms", symbol: "NVDA", state: "confirmed", detail: `Demand zone ${dz(nvda)}, score ${nvda.score}/100.` },
-        { name: "Follower arms", symbol: "XOM", state: "confirmed", detail: `XOM in demand zone ${dz(xom)}, RSI ${xom.rsi} — confirmed after the leader.` },
+        { name: "Leader confirms", symbol: "NVDA", state: "confirmed", detail: `NVDA ${px(nvda)}, ${zw(nvda)} — demand zone ${dz(nvda)}, score ${nvda.score}/100 (demo scenario state).` },
+        { name: "Follower arms", symbol: "XOM", state: "confirmed", detail: `XOM ${px(xom)}, ${zw(xom)}, demand zone ${dz(xom)}, RSI ${xom.rsi} — confirmed in the demo scenario after the leader.` },
         { name: "Follower arms", symbol: "NEE", state: "armed", detail: `NEE at ${px(nee)}, ${zw(nee)}. Armed — fires only on its own confirmation.` },
       ],
     },
@@ -283,9 +283,9 @@ export function powerChains(stocks: Stock[]): PowerChain[] {
       leader: "MSFT",
       followers: ["CVX", "COP"],
       status: "armed",
-      reason: `MSFT ${px(msft)}, ${zw(msft)} — not in a demand zone, so the leader has not confirmed and followers stay armed, nothing fires.`,
+      reason: `Demo scenario (armed): MSFT ${px(msft)}, ${zw(msft)}, BOS ${msft.bosConfirmed ? "confirmed" : "not confirmed"} in the Dec 24 frozen sample — followers stay armed in the scenario, nothing fires. Paper-only, never advice.`,
       steps: [
-        { name: "Leader confirms", symbol: "MSFT", state: "waiting", detail: `MSFT ${px(msft)}, ${zw(msft)}. Waiting for a BOS confirmation.` },
+        { name: "Leader confirms", symbol: "MSFT", state: "waiting", detail: `MSFT ${px(msft)}, ${zw(msft)}, BOS ${msft.bosConfirmed ? "confirmed" : "not confirmed"} — waiting in the demo scenario.` },
         { name: "Follower arms", symbol: "CVX", state: "armed", detail: `CVX ${px(cvx)}, ${zw(cvx)}. Armed — fires only after MSFT confirms and its own setup confirms.` },
         { name: "Follower arms", symbol: "COP", state: "armed", detail: `COP ${px(cop)}, ${zw(cop)}. Armed — same rule.` },
       ],
@@ -295,9 +295,9 @@ export function powerChains(stocks: Stock[]): PowerChain[] {
       leader: "AMZN",
       followers: ["OXY", "SLB"],
       status: "cancelled",
-      reason: `AMZN ${px(amzn)}, ${zw(amzn)} — no demand-zone setup, so the leader cannot confirm and the chain is cancelled before any follower fired. That is the protection working.`,
+      reason: `Demo scenario (cancelled): AMZN ${px(amzn)}, ${zw(amzn)}, BOS ${amzn.bosConfirmed ? "confirmed" : "not confirmed"} in the Dec 24 frozen sample — the scenario chain is cancelled before any follower fired. That is the protection working. Paper-only, never advice.`,
       steps: [
-        { name: "Leader confirms", symbol: "AMZN", state: "cancelled", detail: `AMZN ${px(amzn)}, ${zw(amzn)} — no demand-zone setup, so the leader failed to confirm.` },
+        { name: "Leader confirms", symbol: "AMZN", state: "cancelled", detail: `AMZN ${px(amzn)}, ${zw(amzn)} — leader step cancelled in the demo scenario.` },
         { name: "Follower arms", symbol: "OXY", state: "cancelled", detail: "Cancelled with the chain — no OXY trigger was sent." },
         { name: "Follower arms", symbol: "SLB", state: "cancelled", detail: "Cancelled with the chain — no SLB trigger was sent." },
       ],
@@ -330,7 +330,7 @@ export function lossLimitCheck(): {
 }
 
 /** InvestEasy robo (illustrative, sample-data only — never advice): allocation
- * tilts on the stale Nov 25 sample signals, with a plain-language reason.
+ * tilts on the frozen Dec 24 sample signals, with a plain-language reason.
  * Cash is the residual (100 − the other sleeves), so the "Sample tilt" column
  * always sums to 100%. Reasons are written from the same numbers shown. */
 export function roboAllocation(stocks: Stock[], regimeLabel: string): Array<{
@@ -340,7 +340,7 @@ export function roboAllocation(stocks: Stock[], regimeLabel: string): Array<{
   const aiAvg = ai.reduce((a, s) => a + s.score, 0) / ai.length;
   const energy = stocks.filter((s) => ["XOM", "CVX", "COP", "OXY", "SLB"].includes(s.symbol));
   const enAvg = energy.reduce((a, s) => a + s.score, 0) / energy.length;
-  const antRisk = true; // ANT unlock Dec 15, 2026
+  const antRisk = true; // next ANT unlock Jan 5, 2027
   const aiTilt = aiAvg >= 60 ? 32 : aiAvg >= 50 ? 27 : 20;
   const enTilt = enAvg >= 55 ? 19 : 13;
   const broadTilt = 30;
@@ -348,11 +348,11 @@ export function roboAllocation(stocks: Stock[], regimeLabel: string): Array<{
   const cashTilt = 100 - (aiTilt + enTilt + broadTilt + utilTilt);
   const regimeShort = regimeLabel.toLowerCase();
   return [
-    { sleeve: "AI leaders", basePct: 25, tiltPct: aiTilt, reason: aiAvg >= 60 ? `AI cluster scores ${aiAvg.toFixed(0)}/100 in the stale sample — illustration shows ${aiTilt}% vs 25% base (hypothetical, not advice).` : aiAvg >= 50 ? `AI cluster scores ${aiAvg.toFixed(0)}/100 in the stale sample — illustration shows ${aiTilt}% vs 25% base while the cluster holds above 50 (hypothetical, not advice).` : `AI cluster scores ${aiAvg.toFixed(0)}/100 in the stale sample — illustration shows ${aiTilt}% vs 25% base (hypothetical, not advice).` },
-    { sleeve: "Energy / power", basePct: 15, tiltPct: enTilt, reason: enAvg >= 55 ? `Energy followers confirm the sample Power-Chain — illustration shows ${enTilt}% vs 15% base (hypothetical, not advice).` : `Energy scores ${enAvg.toFixed(0)}/100 in the stale sample — illustration holds near base weight (hypothetical, not advice).` },
+    { sleeve: "AI leaders", basePct: 25, tiltPct: aiTilt, reason: aiAvg >= 60 ? `AI cluster scores ${aiAvg.toFixed(0)}/100 in the frozen sample — illustration shows ${aiTilt}% vs 25% base (hypothetical, not advice).` : aiAvg >= 50 ? `AI cluster scores ${aiAvg.toFixed(0)}/100 in the frozen sample — illustration shows ${aiTilt}% vs 25% base while the cluster holds above 50 (hypothetical, not advice).` : `AI cluster scores ${aiAvg.toFixed(0)}/100 in the frozen sample — illustration shows ${aiTilt}% vs 25% base (hypothetical, not advice).` },
+    { sleeve: "Energy / power", basePct: 15, tiltPct: enTilt, reason: enAvg >= 55 ? `Energy followers confirm the sample Power-Chain — illustration shows ${enTilt}% vs 15% base (hypothetical, not advice).` : `Energy scores ${enAvg.toFixed(0)}/100 in the frozen sample — illustration holds near base weight (hypothetical, not advice).` },
     { sleeve: "Broad market (S&P/TSX)", basePct: 35, tiltPct: broadTilt, reason: `Illustration shows a lower broad-market weight alongside the AI/energy sleeves while the sample regime is ${regimeShort} (hypothetical, not advice).` },
     { sleeve: "Utilities / dividends", basePct: 10, tiltPct: utilTilt, reason: "Steady sleeve in the illustration; slightly below base as sample rates stay higher for longer (hypothetical, not advice)." },
-    { sleeve: "Cash / T-bills", basePct: 15, tiltPct: cashTilt, reason: antRisk ? `Illustration holds cash at ${cashTilt}% ahead of the ANT Dec 15 unlock in the sample calendar (hypothetical, not advice).` : `Illustration holds cash at ${cashTilt}% (hypothetical, not advice).` },
+    { sleeve: "Cash / T-bills", basePct: 15, tiltPct: cashTilt, reason: antRisk ? `Illustration holds cash at ${cashTilt}% ahead of the ANT Jan 5, 2027 unlock in the sample calendar (hypothetical, not advice).` : `Illustration holds cash at ${cashTilt}% (hypothetical, not advice).` },
   ];
 }
 
@@ -368,8 +368,8 @@ export function dailyStress(symbol: string, endPrice: number): {
   }
   return {
     bars: bars.length,
-    window: "Aug 28 – Nov 25, 2026 (~3 months)",
+    window: "Sep 30 – Dec 24, 2026 (~3 months)",
     worstDayPct: Math.round(worst * 100) / 100,
-    note: "Daily stress tests pool only this short window because the free quote source serves ~62 daily bars. The 2-year validation runs on monthly bars (Nov 2024 – Nov 2026) instead — the app states both ranges plainly.",
+    note: "Daily stress tests pool only this short window because the bundled synthetic sample provides ~62 daily bars. The 2-year validation runs on monthly bars (Dec 2024 – Dec 2026) instead — the app states both ranges plainly.",
   };
 }

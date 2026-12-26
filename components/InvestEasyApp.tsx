@@ -409,7 +409,7 @@ function PricePath({ symbol, price, height = 180 }: { symbol: string; price: num
         <polyline points={pts} fill="none" stroke={up ? "#16a34a" : "#dc2626"} strokeWidth="2" />
       </svg>
       <p className="small text-muted mb-0">
-        {symbol} monthly closes, Nov 2024 – Nov 2026: ${first.toFixed(2)} → ${last.toFixed(2)} ({chg >= 0 ? "+" : ""}{chg.toFixed(1)}%). Range ${min.toFixed(2)} – ${max.toFixed(2)}. Price path — not a strategy equity curve.
+        {symbol} monthly closes, Dec 2024 – Dec 2026: ${first.toFixed(2)} → ${last.toFixed(2)} ({chg >= 0 ? "+" : ""}{chg.toFixed(1)}%). Range ${min.toFixed(2)} – ${max.toFixed(2)}. Price path — not a strategy equity curve.
       </p>
     </div>
   );
@@ -427,8 +427,8 @@ function ExpectancyBars({ inR, outR }: { inR: number; outR: number }) {
   );
   return (
     <div>
-      {row(inR, "Year 1 — tuned (Nov 2024 – Oct 2025)")}
-      {row(outR, "Year 2 — untouched (Nov 2025 – Nov 2026)")}
+      {row(inR, "Year 1 — tuned (Dec 2024 – Nov 2025)")}
+      {row(outR, "Year 2 — untouched (Dec 2025 – Dec 2026)")}
     </div>
   );
 }
@@ -541,9 +541,9 @@ type View =
 
 const NAV: Array<{ id: View; label: string }> = [
   { id: "home", label: "Home" },
-  { id: "top20", label: "Top 20 Sample Screen (Nov 25)" },
-  { id: "top500", label: "Top 500 Sample Ranking (Nov 25)" },
-  { id: "signals", label: "Sample Signals (Nov 25)" },
+  { id: "top20", label: "Top 20 Sample Screen (Dec 24)" },
+  { id: "top500", label: "Top 500 Sample Ranking (Dec 24)" },
+  { id: "signals", label: "Sample Signals (Dec 24)" },
   { id: "supply", label: "Supply & Demand (Sample)" },
   { id: "chain", label: "Linkage & Power-Chain (Sample)" },
   { id: "backtest", label: "Backtest & Time Machine (Sample)" },
@@ -556,8 +556,8 @@ const NAV: Array<{ id: View; label: string }> = [
 ];
 
 const DEFAULT_JOURNAL: JournalEntry[] = [
-  { id: "j1", date: "2026-11-20", symbol: "NVDA", action: "Paper buy — demand zone", reason: "Paper buy — demand zone after a break of structure", outcome: "Open", lesson: "Waited for the retest instead of chasing the breakout." },
-  { id: "j2", date: "2026-11-18", symbol: "META", action: "Paper short stopped out", reason: "Mean-reversion short into strength", outcome: "−$242.88 (−0.24% of account)", lesson: "Mean reversion fails in a trending tape — the backtest said so, and the trade proved it." },
+  { id: "j1", date: "2026-12-18", symbol: "NVDA", action: "Paper buy — demand zone", reason: "Paper buy — demand zone after a break of structure", outcome: "Open", lesson: "Waited for the retest instead of chasing the breakout." },
+  { id: "j2", date: "2026-12-16", symbol: "META", action: "Paper short stopped out", reason: "Mean-reversion short into strength", outcome: "−$242.88 (−0.24% of account)", lesson: "Mean reversion fails in a trending tape — the backtest said so, and the trade proved it." },
 ];
 
 const DEMO_HOLDINGS: Position[] = [
@@ -617,7 +617,7 @@ export default function InvestEasyApp() {
   const [btRunning, setBtRunning] = useState(false);
   const [btProgress, setBtProgress] = useState(0);
   const [btVerdict, setBtVerdict] = useState("all");
-  const [tmDate, setTmDate] = useState("2026-05-01");
+  const [tmDate, setTmDate] = useState("2026-06-01");
   const [tmSymbol, setTmSymbol] = useState("NVDA");
   const [replayIdx, setReplayIdx] = useState(0);
   const [replaySymbol, setReplaySymbol] = useState("NVDA");
@@ -1064,7 +1064,7 @@ export default function InvestEasyApp() {
               <div className="hero p-4 p-md-5 mb-3 text-center">
                 <h1 className="h2 mb-2">InvestEasy</h1>
                 <p className="lead mb-2">US &amp; Canada stocks, ranked — Top 20 sample screen + supply &amp; demand. Practise on paper, never advice.</p>
-                <p className="mb-2">Start with the Top 20 sample screen (Nov 25 snapshot — stale, paper-only, never advice).</p>
+                <p className="mb-2">Start with the Top 20 sample screen (Dec 24 snapshot — frozen, paper-only, never advice).</p>
                 <p className="mb-3">NYSE, Nasdaq &amp; TSX — 500 stocks in the frozen sample. No Indian stocks here: those live in <a className="text-white fw-bold" href="https://indiainvest.vercel.app/" rel="noreferrer">IndiaInvest</a>. No strategy lab here either: that&apos;s <a className="text-white fw-bold" href="https://pilotfolio.vercel.app/" rel="noreferrer">Strategy Lab (Pilotfolio)</a>.</p>
                 <button className="btn btn-light btn-lg px-4 fw-bold" onClick={() => setView("top20")}>Get started →</button>
                 <p className="small mt-3 mb-0 opacity-75">Signals only — not advice. Paper trading only; no live orders, ever.</p>
@@ -1073,7 +1073,7 @@ export default function InvestEasyApp() {
               <h2 className="h6 text-muted mt-4 mb-2">How it works — 3 steps</h2>
               <div className="row g-3 mb-3">
                 <div className="col-md-4"><div className="card card-lift h-100"><div className="card-body"><p className="h4 mb-1">1</p><h3 className="h6">See the Top 20 Sample Screen</h3><p className="text-muted small mb-2">The head of the US + Canada Top 500 sample, ranked by one composite score — not a buy list.</p><button className="btn btn-sm btn-primary" onClick={() => setView("top20")}>Top 20 Sample Screen →</button></div></div></div>
-                <div className="col-md-4"><div className="card card-lift h-100"><div className="card-body"><p className="h4 mb-1">2</p><h3 className="h6">Check the signal</h3><p className="text-muted small mb-2">Demand zone, break of structure, entry / stop / target at R:R 2.5:1 — the rule basis is shown.</p><button className="btn btn-sm btn-primary" onClick={() => setView("signals")}>Sample Signals (Nov 25) →</button></div></div></div>
+                <div className="col-md-4"><div className="card card-lift h-100"><div className="card-body"><p className="h4 mb-1">2</p><h3 className="h6">Check the signal</h3><p className="text-muted small mb-2">Demand zone, break of structure, entry / stop / target at R:R 2.5:1 — the rule basis is shown.</p><button className="btn btn-sm btn-primary" onClick={() => setView("signals")}>Sample Signals (Dec 24) →</button></div></div></div>
                 <div className="col-md-4"><div className="card card-lift h-100"><div className="card-body"><p className="h4 mb-1">3</p><h3 className="h6">Practise it — paper only</h3><p className="text-muted small mb-2">Virtual $100k. No broker, no live order, ever. Judge the idea on its paper record.</p><button className="btn btn-sm btn-success" onClick={() => setView("paper")}>Paper trading →</button></div></div></div>
               </div>
 
@@ -1088,7 +1088,7 @@ export default function InvestEasyApp() {
               <div className="row g-3 mb-3">
                 <div className="col-md-4"><div className="card card-lift h-100"><div className="card-body"><h2 className="h6">Market regime (sample)</h2><StaleBadge /><Gauge pct={uptrendPct} label={regime.label} sub={regime.detail} /></div></div></div>
                 <div className="col-md-4"><div className="card card-lift h-100"><div className="card-body"><h2 className="h6">Paper account (sample-priced)</h2><StaleBadge /><p className="mb-1 fw-bold">${moneyGrouped(accountValue)} <small className="text-muted">(${(accountValue * FX_CAD_PER_USD).toLocaleString("en-CA", { maximumFractionDigits: 0 })} CAD)</small></p><p className="text-muted small mb-2">Cash ${moneyGrouped(cash)} · Virtual $100k start</p><button className="btn btn-sm btn-success" onClick={() => setView("paper")}>Open paper trading →</button></div></div></div>
-                <div className="col-md-4"><div className="card card-lift h-100"><div className="card-body"><h2 className="h6">Sample signals (Nov 25)</h2><StaleBadge /><p className="mb-1 fw-bold">{signals.length} sample setups from the Top 500 — stale snapshot, not advice</p>
+                <div className="col-md-4"><div className="card card-lift h-100"><div className="card-body"><h2 className="h6">Sample signals (Dec 24)</h2><StaleBadge /><p className="mb-1 fw-bold">{signals.length} sample setups from the Top 500 — frozen snapshot, not advice</p>
                   {/* Bar height 22px with the count inside any segment wide
                       enough to hold it (≥5%): the benchmark wants a visible
                       value on every bar segment, and the old 10px bar showed
@@ -1108,7 +1108,7 @@ export default function InvestEasyApp() {
                 <strong suppressHydrationWarning>{staleSampleBanner()}.</strong> Signals/paper only, never advice.
                 <details className="mt-1">
                   <summary>Learn more</summary>
-                  <span>Daily bars cover only ~62 trading days (~3 months, Aug 28 – Nov 25, 2026) because the free quote source serves that much. The 2-year validation runs on bundled monthly sample bars (Nov 2024 – Nov 2026) with weekly bars for walk-forward. Both ranges are stated wherever they are used. A deeper daily data source is still needed for a true 2-year daily test.</span>
+                  <span>Daily bars cover only ~62 weekday bars (~3 months, Sep 30 – Dec 24, 2026; synthetic, holidays not modelled). The 2-year validation runs on bundled monthly sample bars (Dec 2024 – Dec 2026) with walk-forward on the same monthly bars. Both ranges are stated wherever they are used. A deeper daily data source is still needed for a true 2-year daily test.</span>
                 </details>
               </div>
               <Disclaimer />
@@ -1220,8 +1220,8 @@ export default function InvestEasyApp() {
           {view === "signals" && (
             <section className="pt-3">
               <div className="d-flex justify-content-between align-items-center flex-wrap gap-2">
-                <h2 className="h4 mb-0">Sample Signals — Nov 25 snapshot, US &amp; Canada (stale, paper-only, never advice)</h2>
-                <button className="btn btn-primary btn-sm" onClick={() => { setRecomputedAt(new Date().toLocaleString("en-CA", { timeZone: "America/Toronto" }).replace(/\.$/, "")); pushToast(`Recomputed from the bundled ${DATA_AS_OF} sample only — no fresh or live data was fetched. ${signals.length} sample setups pass the rules.`, "info"); }}>Recompute from Nov 25 sample</button>
+                <h2 className="h4 mb-0">Sample Signals — Dec 24 snapshot, US &amp; Canada (frozen, paper-only, never advice)</h2>
+                <button className="btn btn-primary btn-sm" onClick={() => { setRecomputedAt(new Date().toLocaleString("en-CA", { timeZone: "America/Toronto" }).replace(/\.$/, "")); pushToast(`Recomputed from the bundled ${DATA_AS_OF} sample only — no fresh or live data was fetched. ${signals.length} sample setups pass the rules.`, "info"); }}>Recompute from Dec 24 sample</button>
               </div>
               <p className="text-muted">US + Canada only — NYSE, Nasdaq &amp; TSX. <span suppressHydrationWarning>{staleSampleBanner()}</span>{recomputedAt ? ` · last recomputed from that same sample ${recomputedAt}` : ""}. {RECOMPUTE_SAMPLE_NOTE} Score ≥ 45, in a BOS-confirmed demand zone, and the long supply/demand setup must still pass on recompute. Signals only, paper-only, never advice — no live orders. Click a symbol for its detail view.</p>
               <div className="row g-2 mb-3">
@@ -1229,7 +1229,7 @@ export default function InvestEasyApp() {
                 <div className="col-md-6 d-flex align-items-center"><span className="small text-muted">{filteredSignals.length} of {signals.length} signals shown</span></div>
               </div>
               {signals.length === 0 && (
-                <div className="alert alert-secondary">No sample setups pass the rules in this Nov 25 snapshot. That is an honest empty state — the Recompute button re-runs the check on the same bundled Nov 25 sample — it never fetches fresh data.</div>
+                <div className="alert alert-secondary">No sample setups pass the rules in this Dec 24 snapshot. That is an honest empty state — the Recompute button re-runs the check on the same bundled Dec 24 sample — it never fetches fresh data.</div>
               )}
               {signals.length > 0 && filteredSignals.length === 0 && (
                 <div className="alert alert-secondary">No signals match that search. Clear it to see all {signals.length} signals.</div>
@@ -1254,7 +1254,7 @@ export default function InvestEasyApp() {
                         <p className="small mb-1">{s.reason}</p>
                         <p className="small text-warning-emphasis mb-2"><strong>Caution:</strong> {s.caution}</p>
                         <div className="d-flex gap-2 flex-wrap">
-                          {s.isNewToday && <span className="badge bg-secondary">In Nov 25 sample</span>}
+                          {s.isNewToday && <span className="badge bg-secondary">In Dec 24 sample</span>}
                           {mode === "personal" && heldSymbols.has(s.symbol) && <span className="badge bg-warning text-dark">★ You hold this</span>}
                           {mode === "personal" && watchlist.includes(s.symbol) && <span className="badge bg-info">☆ On your watchlist</span>}
                           <button className="btn btn-sm btn-outline-success" onClick={() => openBuyModal(s.symbol, "1000")}>Paper buy $1,000</button>
@@ -1271,13 +1271,13 @@ export default function InvestEasyApp() {
 
           {view === "supply" && (
             <section className="pt-3">
-              <h2 className="h4">Supply &amp; Demand Module — Nov 25 sample zones (never advice)</h2>
+              <h2 className="h4">Supply &amp; Demand Module — Dec 24 sample zones (never advice)</h2>
               <p className="mb-2"><StaleBadge /></p>
               <p className="text-muted">BOS-validated swings, zones from each stock&apos;s own daily bars. Default minimum R:R {MIN_RR_DEFAULT}. Zones are trusted only after a break of structure confirms them. This zone engine is what the Top 20 sample screen and the sample signals are built on. Scoring, zone labels and R:R levels now run on the shared @shared/investing engine (v0.1.0) — the same math IndiaInvest is built on, in one place.</p>
               <div className="row g-3">
                 <div className="col-md-6">
                   <div className="card"><div className="card-body">
-                    <h3 className="h6">Strategy config (JSON) — runs on the Nov 25 sample</h3><StaleBadge />
+                    <h3 className="h6">Strategy config (JSON) — runs on the Dec 24 sample</h3><StaleBadge />
                     <textarea className="form-control font-monospace" rows={11} value={sdConfig} onChange={(e) => setSdConfig(e.target.value)} aria-label="Supply and demand config JSON" />
                     <div className="d-flex gap-2 mt-2 flex-wrap">
                       <button className="btn btn-sm btn-primary" onClick={() => {
@@ -1313,7 +1313,7 @@ export default function InvestEasyApp() {
                   </div></div>
                 </div>
               </div>
-              <h3 className="h6 mt-4">{sdQuery ? `Sample zones — ${sdSort.sorted.length} of 500 matching “${sdSearch.trim()}” (stale, never advice)` : "Sample zones — Top 20 (stale, never advice)"}</h3>
+              <h3 className="h6 mt-4">{sdQuery ? `Sample zones — ${sdSort.sorted.length} of 500 matching “${sdSearch.trim()}” (frozen, never advice)` : "Sample zones — Top 20 (frozen, never advice)"}</h3>
               <div className="row g-2 mb-3">
                 <div className="col-md-6"><input className="form-control" type="search" placeholder="Search all 500 zones by symbol, name or sector…" value={sdSearch} onChange={(e) => setSdSearch(e.target.value)} aria-label="Search supply and demand zones" /></div>
                 <div className="col-md-6 d-flex align-items-center"><span className="small text-muted">{sdQuery ? `${sdSort.sorted.length} of 500 stocks` : "Showing the Top 20 — type to search all 500. Click a symbol to open its detail view."}</span></div>
@@ -1349,11 +1349,11 @@ export default function InvestEasyApp() {
           {view === "stock" && detailStock && (
             <section className="pt-3">
               <button className="btn btn-sm btn-outline-secondary mb-3" onClick={backFromStock}>← Back to {detailFromLabel}</button>
-              <h2 className="h4">{detailStock.symbol} — {detailStock.name} (Nov 25 sample, never advice)</h2>
+              <h2 className="h4">{detailStock.symbol} — {detailStock.name} (Dec 24 sample, never advice)</h2>
               <p className="mb-2"><StaleBadge /></p>
               <p className="text-muted">
                 <span className="badge bg-light text-dark">{detailStock.sector} · {detailStock.country}</span>{" "}
-                Sample rank #{stocks.indexOf(detailStock) + 1} of 500 (Nov 25 stale sample, not a buy list) · Score {detailStock.score} · ${detailStock.price.toFixed(2)}{" "}
+                Sample rank #{stocks.indexOf(detailStock) + 1} of 500 (Dec 24 frozen sample, not a buy list) · Score {detailStock.score} · ${detailStock.price.toFixed(2)}{" "}
                 <span className={detailStock.price >= detailStock.prevClose ? "text-success small text-nowrap" : "text-danger small text-nowrap"}>{detailStock.price >= detailStock.prevClose ? "▲" : "▼"} vs prev close</span>
               </p>
               <div className="row g-3">
@@ -1362,7 +1362,7 @@ export default function InvestEasyApp() {
                     <h3 className="h6">Supply &amp; demand zones (sample)</h3><StaleBadge />
                     <p className="mb-2"><ZoneBadge zone={detailStock.zone} /> <span className="small text-muted ms-1">{detailStock.bosConfirmed ? "BOS confirmed — this zone is trusted (price broke the prior swing high and rallied ≥2% above the demand zone)." : "BOS not confirmed — the zone is shown but not trusted yet (no break of structure behind it)."}</span></p>
                     <ZoneLadder s={detailStock} />
-                    <p className="small text-muted mt-3 mb-0">Zones come from the stock&apos;s own daily bars (~62 bars, Aug 28 – Nov 25, 2026): demand at the window low, supply at the window high, each at most 4% wide and narrowed when the range is tight so the two zones can never overlap. {`As of ${DATA_AS_OF}`} · sample data, not live quotes.</p>
+                    <p className="small text-muted mt-3 mb-0">Zones come from the stock&apos;s own daily bars (~62 bars, Sep 30 – Dec 24, 2026): demand at the window low, supply at the window high, each at most 4% wide and narrowed when the range is tight so the two zones can never overlap. {`As of ${DATA_AS_OF}`} · sample data, not live quotes.</p>
                   </div></div>
                 </div>
                 <div className="col-md-6">
@@ -1373,13 +1373,13 @@ export default function InvestEasyApp() {
                     <p className="small mb-1 mt-2">RSI {detailStock.rsi} · Trend {detailStock.trend === "up" ? "▲ Up" : detailStock.trend === "down" ? "▼ Down" : "— Flat"} · Beta {detailStock.beta} · Div yield {detailStock.divYield}% · Market cap ${detailStock.marketCapB.toFixed(2)}B</p>
                     <p className="small mb-1">S&amp;D setup score {detailStock.sdSetup}/100</p>
                     <Spark symbol={detailStock.symbol} price={detailStock.price} width={260} height={72} />
-                    <p className="small text-muted mb-0">2-year monthly path, Nov 2024 – Nov 2026.</p>
+                    <p className="small text-muted mb-0">2-year monthly path, Dec 2024 – Dec 2026.</p>
                   </div></div>
                 </div>
               </div>
               {detailSignal && (
                 <div className="card mt-3"><div className="card-body">
-                  <h3 className="h6">Nov 25 sample signal — {detailSignal.symbol} (stale, paper-only, never advice)</h3><StaleBadge />
+                  <h3 className="h6">Dec 24 sample signal — {detailSignal.symbol} (frozen, paper-only, never advice)</h3><StaleBadge />
                   <p className="small mb-1">Demand zone ${money(detailSignal.demandLow)}–${money(detailSignal.demandHigh)}</p>
                   <TradeLevels entry={detailSignal.entry} stop={detailSignal.stop} target={detailSignal.target} rr={detailSignal.rr} />
                   <p className="small mb-1"><LinkageBadge linkage={detailSignal.linkage} />{detailSignal.linkage !== "none" && <span> — {detailSignal.linkageNote}</span>} <span className="text-muted">· Regime: {detailSignal.regime}</span></p>
@@ -1465,7 +1465,7 @@ export default function InvestEasyApp() {
             <section className="pt-3">
               <h2 className="h4">Backtesting, Walk-Forward, Time Machine &amp; Closed-Loop — historical sample (never advice)</h2>
               <p className="mb-2"><StaleBadge /></p>
-              <p className="text-muted">2-year validation runs on <strong>monthly bars, Nov 2024 – Nov 2026</strong> (25 bars). Daily stress tests use the ~62 daily bars the free quote source serves (~3 months) — that limit is stated, not hidden. A deeper daily data source is still needed for a true 2-year daily test.</p>
+              <p className="text-muted">2-year validation runs on <strong>monthly bars, Dec 2024 – Dec 2026</strong> (25 bars). Daily stress tests use the ~62 daily bars the bundled synthetic sample provides (~3 months) — that limit is stated, not hidden. A deeper daily data source is still needed for a true 2-year daily test.</p>
 
               <div className="card mb-3 border-success"><div className="card-body">
                 <h3 className="h6">Loss-limit verification — the check that must pass</h3><StaleBadge />
@@ -1483,7 +1483,7 @@ export default function InvestEasyApp() {
                   <select className="form-select" value={btStrategy} onChange={(e) => setBtStrategy(e.target.value)}>{STRATEGIES.map((s) => <option key={s} value={s}>{s}</option>)}</select></div>
                 <div className="col-md-3"><label className="form-label">Stock</label>
                   <select className="form-select" value={btSymbol} onChange={(e) => setBtSymbol(e.target.value)}>{BACKTEST_STOCKS.map((s) => <option key={s} value={s}>{s}</option>)}</select></div>
-                <div className="col-md-6 d-flex align-items-end"><p className="small text-muted mb-1">Backtest runs on monthly bars Nov 2024 – Nov 2026. Peak/valley scorecards score the strategy at its equity high and low.</p></div>
+                <div className="col-md-6 d-flex align-items-end"><p className="small text-muted mb-1">Backtest runs on monthly bars Dec 2024 – Dec 2026. Peak/valley scorecards score the strategy at its equity high and low.</p></div>
               </div>
 
               {(btRunning || btProgress < 100) && (
@@ -1542,8 +1542,8 @@ export default function InvestEasyApp() {
                     el: (
                       <div>
                         <ExpectancyBars inR={wf.inSample.expectancyR} outR={wf.outSample.expectancyR} />
-                        <p className="small mb-1">Tune year 1 (Nov 2024 – Oct 2025): expectancy <strong>{wf.inSample.expectancyR.toFixed(2)}R</strong>, return {wf.inSample.totalReturnPct}%.</p>
-                        <p className="small mb-1">Test untouched year 2 (Nov 2025 – Nov 2026): expectancy <strong>{wf.outSample.expectancyR.toFixed(2)}R</strong>, return {wf.outSample.totalReturnPct}%.</p>
+                        <p className="small mb-1">Tune year 1 (Dec 2024 – Nov 2025): expectancy <strong>{wf.inSample.expectancyR.toFixed(2)}R</strong>, return {wf.inSample.totalReturnPct}%.</p>
+                        <p className="small mb-1">Test untouched year 2 (Dec 2025 – Dec 2026): expectancy <strong>{wf.outSample.expectancyR.toFixed(2)}R</strong>, return {wf.outSample.totalReturnPct}%.</p>
                         <p className="small mb-0">Decay: {wf.decayPct.toFixed(2)}R. {wf.flagReason === "negative" ? <span className="badge bg-danger">FAILS — negative expectancy in the untouched year</span> : wf.flagReason === "decay" ? <span className="badge bg-warning text-dark">DECAY FLAGGED — treat with caution</span> : <span className="badge bg-success">No material decay</span>}</p>
                         {wf.inSample.expectancyR === wf.outSample.expectancyR && (
                           <p className="small mb-0 text-muted">Both years show the same expectancy ({wf.inSample.expectancyR.toFixed(2)}R) — {wf.inSample.expectancyR === -1
@@ -1571,7 +1571,7 @@ export default function InvestEasyApp() {
                           <div className="col-md-3"><label className="form-label">Stock</label>
                             <select className="form-select" value={tmSymbol} onChange={(e) => setTmSymbol(e.target.value)}>{BACKTEST_STOCKS.map((s) => <option key={s} value={s}>{s}</option>)}</select></div>
                           <div className="col-md-3"><label className="form-label">As-of date</label>
-                            <input type="date" className="form-control" value={tmDate} min="2024-11-01" max="2026-11-25" onChange={(e) => setTmDate(e.target.value)} /></div>
+                            <input type="date" className="form-control" value={tmDate} min="2024-12-01" max="2026-12-24" onChange={(e) => setTmDate(e.target.value)} /></div>
                           <div className="col-md-6"><p className="small text-muted mb-1">No look-ahead: the prediction uses only bars up to the as-of date, then is checked against what actually happened.</p></div>
                         </div>
                         <p className="small mt-2 mb-1"><strong>Prediction at {tm.asOf} ({tmSymbol}):</strong> {tm.prediction} — predicted {tm.predictedMovePct}% over 3 months.</p>
@@ -1637,7 +1637,7 @@ export default function InvestEasyApp() {
 
           {view === "paper" && (
             <section className="pt-3">
-              <h2 className="h4">Paper Trading — virtual $100,000, valued at stale sample prices</h2>
+              <h2 className="h4">Paper Trading — virtual $100,000, valued at frozen sample prices</h2>
               <p className="mb-2"><StaleBadge /></p>
               <p className="text-muted">Fractional shares. No broker connected, no live orders. Positions, GTT triggers and journal entries are saved in this browser only.</p>
               <div className="row g-3">
@@ -1677,7 +1677,7 @@ export default function InvestEasyApp() {
               </div>
 
               <h3 className="h6 mt-4">Open paper positions (sample-priced)</h3>
-              {positions.length === 0 ? <p className="text-muted">No open paper positions yet — buy above, or use a paper buy from Sample Signals (Nov 25).</p> : (
+              {positions.length === 0 ? <p className="text-muted">No open paper positions yet — buy above, or use a paper buy from Sample Signals (Dec 24).</p> : (
                 <div className="table-responsive"><table className="table table-striped table-hover align-middle">
                   <thead><tr><th>Stock</th><th>Shares</th><th>Avg cost</th><th>Price</th><th>Value</th><th>P&amp;L</th><th>Account</th><th></th></tr></thead>
                   <tbody>
@@ -1711,7 +1711,7 @@ export default function InvestEasyApp() {
                   </div>
                   <div className="col-md-3"><button className="btn btn-outline-primary w-100" onClick={() => setReplayIdx((i) => Math.min(replayBars.length - 1, i + 1))}>Next month →</button></div>
                 </div>
-                <p className="small text-muted mb-0 mt-2">Replay walks the monthly bars Nov 2024 – Nov 2026 one month at a time, so you can practise the decision without seeing the future — the same no-look-ahead rule as the Time Machine.</p>
+                <p className="small text-muted mb-0 mt-2">Replay walks the monthly bars Dec 2024 – Dec 2026 one month at a time, so you can practise the decision without seeing the future — the same no-look-ahead rule as the Time Machine.</p>
               </div></div>
               <Disclaimer />
             </section>
@@ -1723,7 +1723,7 @@ export default function InvestEasyApp() {
                 <h2 className="h4 mb-0">Portfolio — TFSA / RRSP / Non-registered / IRA (sample-priced, never advice)</h2>
                 <button className="btn btn-sm btn-outline-secondary no-print" onClick={() => window.print()}>Print report</button>
               </div>
-              <p className="text-muted">CAD totals at the sample FX rate {FX_CAD_PER_USD} CAD per USD {`(bundled sample as of ${DATA_AS_OF} — not a live rate)`}. Your demo holdings are shown below; paper positions from the Paper Trading tab are included at the bottom. Click a column heading to sort.</p>
+              <p className="text-muted">CAD totals at the illustrative sample FX rate {FX_CAD_PER_USD} CAD per USD {`(bundled synthetic sample as of ${DATA_AS_OF} — not a live rate)`}. Your demo holdings are shown below; paper positions from the Paper Trading tab are included at the bottom. Click a column heading to sort.</p>
               <div className="card mb-3"><div className="card-body">
                 <h3 className="h6">Allocation by account</h3><StaleBadge />
                 <Donut slices={pfByAccount} />
@@ -1848,7 +1848,7 @@ export default function InvestEasyApp() {
             <section className="pt-3">
               <h2 className="h4">Robo Illustration — hypothetical sample allocation (not a recommendation, never advice)</h2>
               <p className="mb-2"><StaleBadge /></p>
-              <p className="text-muted">Fidelity Go + Wealthsimple hybrid. Unlike questionnaire robos with a fixed target, this illustration shows a hypothetical allocation derived from the stale Nov 25 sample signals — and says why in plain language. It is not a recommendation for your money and nothing is bought or sold. {mode === "personal" ? "Personal mode: illustration reflects your paper portfolio signals." : "Shared mode: illustration uses the impersonal universe only."}</p>
+              <p className="text-muted">Fidelity Go + Wealthsimple hybrid. Unlike questionnaire robos with a fixed target, this illustration shows a hypothetical allocation derived from the frozen Dec 24 sample signals — and says why in plain language. It is not a recommendation for your money and nothing is bought or sold. {mode === "personal" ? "Personal mode: illustration reflects your paper portfolio signals." : "Shared mode: illustration uses the impersonal universe only."}</p>
               <div className="table-responsive"><table className="table table-striped table-hover align-middle">
                 <thead><tr><th>Sleeve</th><th>Base</th><th>Illustrated sample % (not advice)</th><th>Change vs base</th><th>Why, in plain language</th></tr></thead>
                 <tbody>
@@ -1909,8 +1909,8 @@ export default function InvestEasyApp() {
                 </tbody>
               </table></div>
               <div className="card"><div className="card-body">
-                <h3 className="h6">No-code rule builder — runs on the Nov 25 sample</h3><StaleBadge />
-                <p className="small text-muted">Build a rule in words; it becomes a JSON config the supply &amp; demand module can run. Example: “Paper-buy when price enters a demand zone after a break of structure, with R:R at least 2.5 and RSI below 70.” Rules run on the bundled Nov 25 sample only — never fresh data, never advice.</p>
+                <h3 className="h6">No-code rule builder — runs on the Dec 24 sample</h3><StaleBadge />
+                <p className="small text-muted">Build a rule in words; it becomes a JSON config the supply &amp; demand module can run. Example: “Paper-buy when price enters a demand zone after a break of structure, with R:R at least 2.5 and RSI below 70.” Rules run on the bundled Dec 24 sample only — never fresh data, never advice.</p>
                 <button className="btn btn-primary" onClick={() => setModal("rule")}>Open rule builder</button>
                 {sdMsg && <p className="small mt-2 mb-0">{sdMsg}</p>}
               </div></div>
@@ -1942,7 +1942,7 @@ export default function InvestEasyApp() {
           }}>Confirm paper buy</button>
         </>
       }>
-        <p className="small text-muted">Paper only — no broker is connected and no live order is ever placed. Prices are the stale sample below.</p>
+        <p className="small text-muted">Paper only — no broker is connected and no live order is ever placed. Prices are the frozen sample below.</p>
         <p className="mb-2"><StaleBadge /></p>
         <label className="form-label">Stock</label>
         <select className="form-select mb-2" value={buySymbol} onChange={(e) => setBuySymbol(e.target.value)}>
@@ -1962,7 +1962,7 @@ export default function InvestEasyApp() {
           <button className="btn btn-primary" onClick={addGtt}>Set standing trigger</button>
         </>
       }>
-        <p className="small text-muted">A standing paper trigger (up to 1 year, OCO) checked against stale sample prices only: fires at the trigger price, then exits at target or stop — whichever comes first. Paper only, never a live order.</p>
+        <p className="small text-muted">A standing paper trigger (up to 1 year, OCO) checked against frozen sample prices only: fires at the trigger price, then exits at target or stop — whichever comes first. Paper only, never a live order.</p>
         <p className="mb-2"><StaleBadge /></p>
         <label className="form-label">Stock</label>
         <select className="form-select mb-2" value={gttSymbol} onChange={(e) => setGttSymbol(e.target.value)}>
@@ -1980,14 +1980,14 @@ export default function InvestEasyApp() {
         <>
           <button className="btn btn-outline-secondary" onClick={() => setModal(null)}>Cancel</button>
           <button className="btn btn-primary" onClick={() => {
-            const msg = `Rule saved: ${rbWhen} ${rbAnd}, ${rbThen}. It runs against the bundled Nov 25, 2026 sample in the Sample Signals tab — no fresh data is fetched.`;
+            const msg = `Rule saved: ${rbWhen} ${rbAnd}, ${rbThen}. It runs against the bundled Dec 24, 2026 sample in the Sample Signals tab — no fresh data is fetched.`;
             setSdMsg(msg);
             pushToast("Rule saved.");
             setModal(null);
           }}>Save rule</button>
         </>
       }>
-        <p className="small text-muted">Build a rule in words; it becomes a JSON config the supply &amp; demand module can run on the bundled Nov 25 sample only — never fresh data, never advice.</p>
+        <p className="small text-muted">Build a rule in words; it becomes a JSON config the supply &amp; demand module can run on the bundled Dec 24 sample only — never fresh data, never advice.</p>
         <p className="mb-2"><StaleBadge /></p>
         <label className="form-label">When</label>
         <select className="form-select mb-2" value={rbWhen} onChange={(e) => setRbWhen(e.target.value)}>

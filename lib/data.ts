@@ -5,16 +5,22 @@ import type { Bar, CalendarEvent, Stock } from "./types";
 // (window low/high + BOS gate) stays here — it is a different method from
 // the shared impulse-based computeZones.
 import { compositeScore, hashSeed, seededRand, zoneLabel } from "@shared/investing";
+import { SAMPLE_DATE_ISO, SAMPLE_DATE_LABEL } from "./sample-age";
 
 /**
- * Bundled sample data, as of Nov 25, 2026.
- * This is NOT a live quote feed: prices, scores and bars are a fixed sample
- * bundled with the app so every module works offline. Connect a live quote
- * source for real-time prices before using any figure to place a real order.
- * (InvestEasy is paper-only and never places live orders.)
+ * Bundled SYNTHETIC sample data, regenerated for Dec 24, 2026 (the last
+ * trading day before the Dec 25 holiday; refreshed Dec 25, 2026).
+ * This is NOT a live quote feed and NOT real market history: prices,
+ * scores and bars are deterministic seeded figures bundled with the app
+ * so every module works offline. Headline names start from rough anchor
+ * prices jittered by the sample seed — they are illustrative, never
+ * quotes. Connect a live quote source for real-time prices before using
+ * any figure to place a real order. (Paper-only; never live orders.)
  */
 
-export const DATA_AS_OF = "Nov 25, 2026";
+export const DATA_AS_OF = SAMPLE_DATE_LABEL;
+/** Seed salt: changing the sample date regenerates every figure. */
+export const SAMPLE_SEED = SAMPLE_DATE_ISO;
 export const FX_CAD_PER_USD = 1.4247;
 export const PAPER_START_CASH = 100000;
 
@@ -93,7 +99,7 @@ const HEADLINE_PRICE: Record<string, number> = {
 };
 
 /**
- * Zones from the stock's own daily bars (Aug 28 – Nov 25, 2026, ~62 bars).
+ * Zones from the stock's own daily bars (Sep 30 – Dec 24, 2026, ~62 bars).
  *
  * The old code anchored the zones to the CURRENT price (demand 3–6% below
  * price, supply 4–7% above), so price could never sit inside either zone
@@ -153,8 +159,14 @@ export function deriveZones(symbol: string, price: number): {
 /** Build the full ranked stock list deterministically from the universe. */
 export function buildStocks(): Stock[] {
   return UNIVERSE.map((u) => {
-    const rand = seededRand(hashSeed(u.symbol));
-    const price = HEADLINE_PRICE[u.symbol] ?? Math.round((8 + rand() * 420) * 100) / 100;
+    const rand = seededRand(hashSeed(`${u.symbol}:${SAMPLE_SEED}`));
+    const draw = rand();
+    const anchor = HEADLINE_PRICE[u.symbol];
+    // Headline anchors are jittered ±8% by the sample seed so a refresh
+    // genuinely regenerates prices instead of relabelling old ones.
+    const price = anchor
+      ? Math.round(anchor * (0.92 + draw * 0.16) * 100) / 100
+      : Math.round((8 + draw * 420) * 100) / 100;
     const momentum = Math.round(rand() * 100);
     const value = Math.round(rand() * 100);
     const quality = Math.round(rand() * 100);
@@ -189,11 +201,11 @@ export function buildStocks(): Stock[] {
   }).sort((a, b) => b.score - a.score);
 }
 
-/** Monthly bars Nov 2024 – Nov 2026 (25 bars), seeded random walk ending at `endPrice`. */
+/** Monthly bars Dec 2024 – Dec 2026 (25 bars), seeded synthetic random walk ending at `endPrice`. */
 export function monthlyBars(symbol: string, endPrice: number): Bar[] {
-  const rand = seededRand(hashSeed(symbol + ":m"));
+  const rand = seededRand(hashSeed(`${symbol}:m:${SAMPLE_SEED}`));
   const months: string[] = [];
-  let y = 2024, m = 11;
+  let y = 2024, m = 12;
   for (let i = 0; i < 25; i++) {
     months.push(`${y}-${String(m).padStart(2, "0")}-01`);
     m++;
@@ -219,22 +231,30 @@ export function monthlyBars(symbol: string, endPrice: number): Bar[] {
   });
 }
 
-/** Daily bars — only ~62 trading days (~3 months) are available from the free quote source. */
+/** Daily bars — only ~62 trading days (~3 months) are bundled in the synthetic sample. */
 export function dailyBars(symbol: string, endPrice: number, days = 62): Bar[] {
-  const rand = seededRand(hashSeed(symbol + ":d"));
+  const rand = seededRand(hashSeed(`${symbol}:d:${SAMPLE_SEED}`));
   const closes: number[] = new Array(days).fill(0);
   closes[days - 1] = endPrice;
   for (let i = days - 2; i >= 0; i--) {
     closes[i] = closes[i + 1] / (1 + (rand() - 0.49) * 0.025);
   }
-  const start = new Date("2026-08-28T00:00:00Z");
+  // `days` weekday bars ending on the sample date (Sep 30 – Dec 24, 2026
+  // for the default 62). Weekends are skipped; market holidays are not
+  // modelled — these are synthetic bars, stated as such in the UI.
+  const dates: string[] = [];
+  const cursor = new Date(`${SAMPLE_DATE_ISO}T00:00:00Z`);
+  while (dates.length < days) {
+    const dow = cursor.getUTCDay();
+    if (dow !== 0 && dow !== 6) dates.unshift(cursor.toISOString().slice(0, 10));
+    cursor.setUTCDate(cursor.getUTCDate() - 1);
+  }
   return closes.map((c, i) => {
-    const d = new Date(start);
-    d.setDate(d.getDate() + i);
+    const d = dates[i];
     const close = Math.round(c * 100) / 100;
     const open = Math.round(close * (1 + (rand() - 0.5) * 0.01) * 100) / 100;
     return {
-      date: d.toISOString().slice(0, 10),
+      date: d,
       open,
       high: Math.round(Math.max(open, close) * (1 + rand() * 0.008) * 100) / 100,
       low: Math.round(Math.min(open, close) * (1 - rand() * 0.008) * 100) / 100,
@@ -245,7 +265,7 @@ export function dailyBars(symbol: string, endPrice: number, days = 62): Bar[] {
 }
 
 export const ANT_UNLOCKS = [
-  { date: "Dec 15, 2026", shares: "303M shares", note: "174M Class A + 129M Class N — first unlock; float roughly doubles across the first four tranches." },
+  { date: "Dec 15, 2026", shares: "303M shares", note: "Elapsed before this Dec 24 sample: 174M Class A + 129M Class N — first unlock; float roughly doubles across the first four tranches." },
   { date: "Jan 5, 2027", shares: "303M shares", note: "Second tranche." },
   { date: "Jan 19, 2027", shares: "353M shares", note: "Third tranche." },
   { date: "Feb 26, 2027", shares: "353M shares", note: "Fourth tranche — date conflict in sources: some list Feb 2, 2027. Re-check against the 424B4 before relying on it." },
@@ -254,16 +274,12 @@ export const ANT_UNLOCKS = [
 ];
 
 export const CALENDAR_EVENTS: CalendarEvent[] = [
-  { date: "Dec 2, 2026", title: "ANT — Nasdaq-100 entry watch", kind: "economic", detail: "Anthropic (ANT) Nasdaq-100 inclusion date noted in research; index flows can move the name.", impact: "medium" },
-  { date: "Dec 15, 2026", title: "ANT lock-up unlock — 303M shares", kind: "unlock", detail: "First Anthropic lock-up expiry. Supply shock sized as % of float; ranking and robo tilt treat ANT as high-supply-risk into the date.", impact: "high" },
-  { date: "Dec 18, 2026", title: "NVDA — earnings (expected window)", kind: "earnings", detail: "AI leader earnings; Power-Chain leader confirmation depends on the print.", impact: "high" },
-  { date: "Jan 5, 2027", title: "ANT lock-up unlock — 303M shares", kind: "unlock", detail: "Second Anthropic tranche.", impact: "high" },
+  // Only events still ahead of the Dec 24, 2026 sample date are listed;
+  // the elapsed Dec 2026 sample items were removed in the Dec 25 refresh.
+  { date: "Jan 5, 2027", title: "ANT lock-up unlock — 303M shares", kind: "unlock", detail: "Second Anthropic tranche (next unlock after this sample date).", impact: "high" },
   { date: "Jan 19, 2027", title: "ANT lock-up unlock — 353M shares", kind: "unlock", detail: "Third Anthropic tranche.", impact: "high" },
   { date: "Jan 28, 2027", title: "MSFT / META — earnings (expected window)", kind: "earnings", detail: "AI leaders report; linkage engine re-scores the AI cluster.", impact: "medium" },
   { date: "Feb 26, 2027", title: "ANT lock-up unlock — 353M shares (date unconfirmed)", kind: "unlock", detail: "Fourth tranche; some sources list Feb 2, 2027 — verify against the 424B4.", impact: "high" },
-  { date: "Dec 10, 2026", title: "US CPI release", kind: "economic", detail: "Inflation print; regime indicator re-scores risk-on vs risk-off.", impact: "medium" },
-  { date: "Dec 16, 2026", title: "FOMC rate decision", kind: "economic", detail: "Fed decision; rates move the utilities and REIT sleeves of the robo.", impact: "medium" },
-  { date: "Dec 8, 2026", title: "XOM / CVX — OPEC+ meeting watch", kind: "economic", detail: "Energy sleeve: supply decisions move the Power-Chain follower leg.", impact: "medium" },
 ];
 
 export const BROKER_GUIDE = [
@@ -283,7 +299,7 @@ export const LEARN_LESSONS = [
   { title: "Risk:reward, and why 2.5 is the default", body: "If you risk $1 to make $2.50, you can be wrong more than half the time and still come out ahead. The default minimum R:R is 2.5 — any setup below that is shown as failing the rule, not hidden." },
   { title: "The 1% risk rule", body: "Risk at most 1% of the account on any one trade. On a $100,000 paper account that is $1,000. Position size comes from the distance to the stop, not from a feeling." },
   { title: "Walk-forward testing, honestly", body: "Tune on year 1, test on year 2 which the tuner never saw. If performance decays, the app flags it instead of hiding it. A strategy that only works in-sample is not a strategy." },
-  { title: "What a lock-up unlock does", body: "When IPO lock-ups expire, insiders can sell. Anthropic's first four tranches roughly double the float between December and February. More shares for sale is supply — the calendar sizes it as % of float, not just a date." },
+  { title: "What a lock-up unlock does", body: "When IPO lock-ups expire, insiders can sell. Anthropic's first four tranches roughly double the float across Dec 2026 – Feb 2027 (the first tranche elapsed Dec 15, 2026, before this sample). More shares for sale is supply — the calendar sizes it as % of float, not just a date." },
   { title: "Power-Chain, in one sentence", body: "When an AI leader confirms a buy, the linked energy follower is armed — and only fires if it confirms too. If the leader fails, the chain cancels and says why." },
   { title: "Paper trading is the whole point", body: "Every signal here is paper-only. No broker is connected, no live order is placed. Test the idea with virtual money first, and judge it on its paper record." },
 ];

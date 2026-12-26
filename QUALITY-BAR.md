@@ -23,10 +23,13 @@ Built Nov 28, 2026. Free tool for his own investing — US + Canada stocks.
    stays on every view, with the full text behind "Learn more".
 3. **Paper-only, always.** No broker is connected and no live order is ever
    placed. The $100,000 account is virtual.
-4. **Data honesty, on screen.** Bundled data is sample data as of
-   Nov 25, 2026 — not live quotes — and the page says so. The ~62 daily
-   bars (~3 months) limit is stated wherever daily bars are used; the
-   2-year validation runs on real monthly bars Nov 2024–Nov 2026. Sample
+4. **Data honesty, on screen.** Bundled data is SYNTHETIC sample data
+   regenerated for Dec 24, 2026 (refreshed Dec 25, 2026) — not real
+   quotes, not live quotes — and the page says so, with computed age
+   (Frozen ≤7 days, Stale after). The ~62 weekday daily bars
+   (Sep 30 – Dec 24, 2026, holidays not modelled) limit is stated
+   wherever daily bars are used; the 2-year validation runs on
+   synthetic monthly bars Dec 2024–Dec 2026. Sample
    figures must never be presented as live quotes, and a fix must never
    remove or soften the as-of / sample disclosure.
 5. **Loss-limit honesty.** Failures are shown, not hidden: mean reversion
@@ -426,3 +429,19 @@ Paper-only demo data; signals only, never advice. Residuals: older Preview deplo
 still use the legacy keys on their own origin until superseded; browser
 storage is per-origin, so this namespace is defence-in-depth, not a
 server-side boundary.
+
+
+## Sample refresh (2026-12-25, Preview only)
+
+The stale Nov 25, 2026 sample was regenerated with a new seed
+(`SAMPLE_SEED = 2026-12-24`, headline anchors jittered ±8%) for
+Dec 24, 2026 — figures genuinely changed, not relabelled (9 sample
+setups, zones demand 170 / mid 74 / supply 256). No free real-quote
+source was reachable without a key, so the sample stays explicitly
+synthetic — never presented as real or live quotes. Daily bars are
+62 weekdays ending Dec 24, 2026; monthly bars Dec 2024–Dec 2026;
+elapsed Dec 2026 calendar items removed, ANT Dec 15 unlock marked
+elapsed (next Jan 5, 2027, 4th-tranche conflict still flagged).
+Paper-only, never advice. Guarded by
+`tests/sample-refresh-20261225.test.mjs`. Preview only — promotion
+needs tester pass + his separate approval.
