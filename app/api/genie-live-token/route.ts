@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { readGuardedJsonBody } from "../../../lib/api-guard";
+import { currentDataEnv } from "../../../lib/data-env.mjs";
 
 /**
  * POST /api/genie-live-token — mint a short-lived ephemeral token for
@@ -45,8 +46,13 @@ const LIVE_FALLBACK_MODEL = "gemini-3.8-live";
  * anything else is refused — the token can never be pointed at an
  * arbitrary (e.g. paid) model. */
 const ALLOWED_LIVE_MODELS = new Set([LIVE_MODEL, LIVE_FALLBACK_MODEL]);
+// Hardening: the upstream-URL test hook is honoured only in Preview/
+// Development. In production — or an ambiguous environment — the key is
+// only ever sent to Google's endpoint, never to an env-supplied URL.
 const AUTH_TOKENS_URL =
-  process.env.GEMINI_AUTH_TOKENS_URL ??
+  (["preview", "development"].includes(currentDataEnv() ?? "")
+    ? process.env.GEMINI_AUTH_TOKENS_URL
+    : undefined) ??
   "https://generativelanguage.googleapis.com/v1beta/auth_tokens";
 
 type TokenResult =

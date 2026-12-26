@@ -33,16 +33,19 @@ const contentSecurityPolicy = [
   "base-uri 'self'",
   "form-action 'self'",
   "frame-ancestors 'none'",
+  "upgrade-insecure-requests",
 ].join("; ");
 
 const securityHeaders = [
   { key: "Content-Security-Policy", value: contentSecurityPolicy },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "X-Frame-Options", value: "DENY" },
+  { key: "X-DNS-Prefetch-Control", value: "off" },
+  { key: "X-Frame-Options", value: "DENY" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   {
     key: "Permissions-Policy",
-    value: "camera=(), microphone=(self), geolocation=(), payment=(), usb=()",
+    value: "camera=(), microphone=(self), geolocation=(), payment=(), usb=(), bluetooth=(), serial=(), display-capture=()",
   },
   { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
   { key: "Cross-Origin-Resource-Policy", value: "same-origin" },
@@ -55,6 +58,13 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  env: {
+    // Preview/production data isolation: bake Vercel's injected
+    // VERCEL_ENV into the client so storage keys are namespaced per
+    // environment (lib/data-env.mjs). Empty outside Vercel = ambiguous
+    // production build = storage fail-closed.
+    NEXT_PUBLIC_DATA_ENV: process.env.VERCEL_ENV ?? "",
+  },
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },

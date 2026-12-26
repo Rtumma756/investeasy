@@ -58,7 +58,7 @@ export function crossSiteRejection(req: Request): GuardRejection | null {
     return null;
   }
   const referer = req.headers.get("referer");
-  if (referer && host && hostOf(referer) !== host) return reject;
+  if (referer && (!host || hostOf(referer) !== host)) return reject;
   return null;
 }
 

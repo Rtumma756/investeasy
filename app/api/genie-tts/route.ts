@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { readGuardedJsonBody } from "../../../lib/api-guard";
+import { currentDataEnv } from "../../../lib/data-env.mjs";
 
 /**
  * POST /api/genie-tts — cloud voice for Genie Hear reply / Talk replies
@@ -26,8 +27,12 @@ export const dynamic = "force-dynamic";
 const TTS_MODEL = "gemini-3.8-flash-tts";
 const SAMPLE_RATE = 24000;
 const MAX_TEXT_CHARS = 3000;
+// Hardening: upstream-URL test hook honoured only in Preview/Development;
+// production/ambiguous always talks to Google (key never sent elsewhere).
 const API_BASE =
-  process.env.GEMINI_API_BASE_URL ?? "https://generativelanguage.googleapis.com";
+  (["preview", "development"].includes(currentDataEnv() ?? "")
+    ? process.env.GEMINI_API_BASE_URL
+    : undefined) ?? "https://generativelanguage.googleapis.com";
 
 function findAudio(data: unknown): string | null {
   if (!data || typeof data !== "object") return null;

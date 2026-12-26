@@ -6,7 +6,7 @@
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },
-  "description": "InvestEasy — free personal stock-analysis tool for US + Canadian stocks. Signals, supply & demand, Power-Chain linked triggers, backtesting, paper trading. Facilitator tool, not advice. Paper-only.",
+  "description": "InvestEasy \u2014 free personal stock-analysis tool for US + Canadian stocks. Signals, supply & demand, Power-Chain linked triggers, backtesting, paper trading. Facilitator tool, not advice. Paper-only.",
   "devDependencies": {
     "@types/node": "^22.0.0",
     "@types/react": "^19.0.0",
@@ -21,7 +21,8 @@
     "dev": "next dev",
     "lint": "next lint",
     "start": "next start",
-    "test": "node --test \"tests/*.test.mjs\""
+    "test": "node --test \"tests/*.test.mjs\"",
+    "test:isolation": "node --test tests/isolation.test.mjs"
   },
   "version": "1.0.0"
 }

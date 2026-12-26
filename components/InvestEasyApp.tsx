@@ -14,6 +14,7 @@ import StaleBadge from "./StaleBadge";
 import { RECOMPUTE_SAMPLE_NOTE, staleSampleBanner } from "../lib/sample-age";
 import { hashForView, parseHash } from "../lib/hash-route";
 import { handleBrandHomeClick } from "../lib/brand-home";
+import { storageKey } from "../lib/data-env.mjs";
 import type { GenieContext } from "../lib/genie";
 import type { GttOrder, JournalEntry, Mode, Position, PowerChain, Stock } from "../lib/types";
 
@@ -743,7 +744,11 @@ export default function InvestEasyApp() {
   useEffect(() => {
     setMounted(true);
     try {
-      const raw = localStorage.getItem("investeasy-paper");
+      // Isolation: production keeps the legacy keys; Preview/Development
+      // get their own namespace; ambiguous env fails closed (null key =
+      // read/write nothing, fresh paper account in memory only).
+      const paperKey = storageKey("investeasy-paper");
+      const raw = paperKey ? localStorage.getItem(paperKey) : null;
       if (raw) {
         const p = JSON.parse(raw);
         if (typeof p.cash === "number") setCash(p.cash);
@@ -752,21 +757,27 @@ export default function InvestEasyApp() {
         if (Array.isArray(p.journal)) setJournal(p.journal);
         if (Array.isArray(p.watchlist)) setWatchlist(p.watchlist);
       }
-      const savedTheme = localStorage.getItem("investeasy-theme");
+      const themeKey = storageKey("investeasy-theme");
+      const savedTheme = themeKey ? localStorage.getItem(themeKey) : null;
       if (savedTheme === "light" || savedTheme === "dark" || savedTheme === "auto") setTheme(savedTheme);
     } catch { /* fresh start */ }
   }, []);
 
   useEffect(() => {
     if (!mounted) return;
-    localStorage.setItem("investeasy-paper", JSON.stringify({ cash, positions, gtts, journal, watchlist }));
+    const paperKey = storageKey("investeasy-paper");
+    if (!paperKey) return; // ambiguous env: fail closed, persist nothing
+    try {
+      localStorage.setItem(paperKey, JSON.stringify({ cash, positions, gtts, journal, watchlist }));
+    } catch { /* storage full/unavailable — app still works in memory */ }
   }, [cash, positions, gtts, journal, watchlist, mounted]);
 
   useEffect(() => {
     const apply = () => {
       const resolved = theme === "auto" ? (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light") : theme;
       document.documentElement.setAttribute("data-bs-theme", resolved);
-      try { localStorage.setItem("investeasy-theme", theme); } catch { /* ignore */ }
+      const themeKey = storageKey("investeasy-theme");
+      if (themeKey) { try { localStorage.setItem(themeKey, theme); } catch { /* ignore */ } }
     };
     apply();
     const mq = window.matchMedia("(prefers-color-scheme: dark)");
