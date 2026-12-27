@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { readGuardedJsonBody } from "../../../lib/api-guard";
+import { clientKey, rateLimitHeaders, ttsRateLimiter } from "../../../lib/rate-limit";
 import { currentDataEnv } from "../../../lib/data-env.mjs";
 
 /**
@@ -85,6 +86,15 @@ export async function POST(req: Request): Promise<NextResponse> {
     return NextResponse.json({ error: "bad_request", reason: "lang_required" }, { status: 400 });
   }
   const speakable = text.trim().slice(0, MAX_TEXT_CHARS);
+  // Free in-app rate limit (per-instance, honest 429 too_many_requests,
+  // distinct from upstream free-tier 429) before any quota is spent.
+  const rate = ttsRateLimiter.attempt(clientKey(req));
+  if (!rate.allowed) {
+    return NextResponse.json(
+      { error: "rate_limited", reason: "too_many_requests", retryAfterSeconds: rate.retryAfterSeconds },
+      { status: 429, headers: rateLimitHeaders(rate) },
+    );
+  }
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
     return NextResponse.json(

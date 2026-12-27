@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { readGuardedJsonBody } from "../../../lib/api-guard";
+import { clientKey, rateLimitHeaders, tokenRateLimiter } from "../../../lib/rate-limit";
 import { currentDataEnv } from "../../../lib/data-env.mjs";
 
 /**
@@ -85,6 +86,15 @@ export async function POST(req: Request): Promise<NextResponse> {
     return NextResponse.json(
       { error: "model_not_allowed", reason: "model_not_allowed" },
       { status: 400 },
+    );
+  }
+  // Free in-app rate limit (per-instance, honest 429 too_many_requests,
+  // distinct from upstream free-tier 429) before any quota is spent.
+  const rate = tokenRateLimiter.attempt(clientKey(req));
+  if (!rate.allowed) {
+    return NextResponse.json(
+      { error: "rate_limited", reason: "too_many_requests", retryAfterSeconds: rate.retryAfterSeconds },
+      { status: 429, headers: rateLimitHeaders(rate) },
     );
   }
   const apiKey = process.env.GEMINI_API_KEY;
