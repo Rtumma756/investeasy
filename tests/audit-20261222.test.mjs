@@ -90,6 +90,7 @@ test("security headers cover all routes; API is no-store; X-Powered-By off", asy
   ]) {
     assert.ok(byKey[key], `${key} present`);
   }
+  assert.equal(byKey["Strict-Transport-Security"], "max-age=63072000; includeSubDomains; preload");
   const csp = byKey["Content-Security-Policy"];
   // Voice must keep working: Gemini Live websocket + blob AudioWorklet.
   assert.match(csp, /connect-src[^;]*wss:\/\/generativelanguage\.googleapis\.com/);
