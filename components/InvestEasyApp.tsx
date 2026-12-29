@@ -13,6 +13,7 @@ import Genie from "./Genie";
 import StaleBadge from "./StaleBadge";
 import { RECOMPUTE_SAMPLE_NOTE, staleSampleBanner } from "../lib/sample-age";
 import { hashForView, parseHash } from "../lib/hash-route";
+import { planBasketBuy } from "../lib/paper-basket";
 import { handleBrandHomeClick } from "../lib/brand-home";
 import { storageKey } from "../lib/data-env.mjs";
 import type { GenieContext } from "../lib/genie";
@@ -1674,10 +1675,21 @@ export default function InvestEasyApp() {
                   <p className="small text-muted">Basket: {basket.join(", ")} — $1,000 each.</p>
                   <p className="fw-bold">Total cost up front: ${(basket.reduce((a, s) => a + 1000, 0)).toLocaleString("en-CA")}</p>
                   <button className="btn btn-outline-primary w-100" onClick={() => {
-                    let ok = true;
-                    basket.forEach((s) => { if (!paperBuy(s, 1000, "TFSA", true)) ok = false; });
-                    if (ok) pushToast(`Basket paper-bought: ${basket.join(", ")} — $1,000 each, TFSA. No live order placed.`);
-                    else pushToast("Basket stopped — not enough paper cash for the full basket.", "danger");
+                    // All-or-nothing: validate the TOTAL against cash (and
+                    // every symbol) before any leg fills. Per-leg checks
+                    // read the same stale `cash` closure and let a basket
+                    // overspend into negative cash (2026-12-29).
+                    const plan = planBasketBuy(basket, 1000, cash, priceOf);
+                    if (!plan.ok) {
+                      pushToast(plan.reason === "unknown-symbol"
+                        ? `Basket not bought — ${plan.symbol} is not in the sample universe. Nothing was bought.`
+                        : plan.reason === "empty"
+                          ? "Basket is empty — add at least one symbol. Nothing was bought."
+                          : `Basket not bought — $${plan.total.toLocaleString("en-CA")} total exceeds $${cash.toFixed(2)} paper cash. Nothing was bought.`, "danger");
+                      return;
+                    }
+                    plan.legs.forEach((leg) => paperBuy(leg.symbol, leg.amount, "TFSA", true));
+                    pushToast(`Basket paper-bought: ${basket.join(", ")} — $1,000 each, TFSA. No live order placed.`);
                   }}>Paper-buy basket ($1,000 each)</button>
                   <div className="mt-2">
                     <label className="form-label">Basket symbols (comma-separated)</label>
