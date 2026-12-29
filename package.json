@@ -22,7 +22,8 @@
     "lint": "next lint",
     "start": "next start",
     "test": "node --test \"tests/*.test.mjs\"",
-    "test:isolation": "node --test tests/isolation.test.mjs"
+    "test:isolation": "node --test tests/isolation.test.mjs",
+    "test:speakable": "node --test tests/speakable-20261228.test.mjs"
   },
   "version": "1.0.0"
 }
